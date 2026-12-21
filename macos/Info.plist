@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+<key>CFBundleExecutable</key><string>Tingzi</string>
+<key>CFBundleName</key><string>听字</string>
+<key>CFBundleDisplayName</key><string>听字</string>
+<key>CFBundleIdentifier</key><string>local.zxz.tingzi</string>
+<key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>Tingzi</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>LSMinimumSystemVersion</key><string>14.2</string>
+<key>LSUIElement</key><true/>
+<key>NSAudioCaptureUsageDescription</key><string>按下快捷键或开始按钮后，将系统播放声音在本机转成文字。不开麦克风，不保存录音，不采集屏幕画面。再次按下即停止。</string>
+</dict>
+</plist>
