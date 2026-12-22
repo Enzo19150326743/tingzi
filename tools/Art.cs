@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,10 +15,14 @@ class Art{
  static void DrawIcon(){
   var dv=new DrawingVisual();
   using(var c=dv.RenderOpen()){
-    c.DrawRoundedRectangle(View.B("#15252B"),null,new Rect(0,0,64,64),16,16);
-    for(int i=0;i<5;i++){
-      int h=new[]{14,30,44,22,32}[i];c.DrawRoundedRectangle(View.B("#73F1C5"),null,new Rect(9+i*10,32-h/2,6,h),3,3);
+    var back=new LinearGradientBrush(Color.FromRgb(77,69,107),Color.FromRgb(26,23,41),65);
+    var front=new LinearGradientBrush(Color.FromRgb(235,224,255),Color.FromRgb(166,133,240),90);
+    c.DrawRoundedRectangle(back,null,new Rect(2,2,60,60),14,14);
+    for(int i=0;i<7;i++){
+      double h=new double[]{8,17,30,15,25,12,7}[i];
+      c.DrawRoundedRectangle(front,null,new Rect(11+i*6.2,31-h/2,4.4,h),2.2,2.2);
     }
+    c.DrawEllipse(View.B("#ABF7CF"),null,new Point(50,45),3,3);
   }
   int[] sizes={16,20,24,32,40,48,64,128,256};
   using(var w=new BinaryWriter(File.Create("Ting.ico"))){
@@ -40,15 +44,16 @@ class Art{
  [STAThread] public static void Main(){
   Application a=new Application();DrawIcon();
   var col=new StackPanel();var all=new StackPanel();
-  foreach(Stage s in new Stage[]{Stage.Idle,Stage.Listening,Stage.Copied,Stage.Manual,Stage.Silent,Stage.Loading,Stage.Fail,Stage.Thinking}){
-   var u=new View{stage=s,elapsed=12.6,level=.95,ms="216",text=s==Stage.Idle?"":"如果上线后发现页面加载变慢，你会怎么定位问题？又会用什么方法验证优化效果？",hint=s==Stage.Manual?"剪贴板已更新":s==Stage.Fail?"播放设备连接失败":s==Stage.Silent?"没有听到人声，未复制":"正在加载中文模型"};
-   all.Children.Add(new Border{Height=74,Child=u.Build()});
-   if(s==Stage.Idle||s==Stage.Listening||s==Stage.Copied)col.Children.Add(new Border{Height=76,Child=u.Build()});
-   if(s==Stage.Copied){u.expanded=true;Panel(u.Build(),"open.png",435,264,1.5);}
+  foreach(Stage s in new Stage[]{Stage.Idle,Stage.Listening,Stage.Copied,Stage.Manual,Stage.Silent,Stage.Loading,Stage.Starting,Stage.Fail,Stage.Thinking}){
+   var u=new View{stage=s,ms="152",text="你刚才提到这个方案能节省时间，具体节省了多少？你们是怎么统计出来的？",
+     hint=s==Stage.Manual?"未覆盖剪贴板":s==Stage.Fail?"播放设备连接失败，请检查播放来源后重试。":s==Stage.Silent?"剪贴板未改动。请确认有声音播放，\n或点「…」运行自检。":s==Stage.Loading?"正在准备本地语音模型…":""};
+   for(int i=0;i<56;i++)u.Update(67,.12+.75*Math.Abs(Math.Sin(i*.9)*Math.Cos(i*.17)));
+   all.Children.Add(new Border{Height=158,Child=u.Build()});
+   if(s==Stage.Idle||s==Stage.Listening||s==Stage.Copied)col.Children.Add(new Border{Height=158,Child=u.Build()});
   }
-  Panel(all,"states.png",430,592,1.5);
-  Panel(col,"finalstates.png",390,228,1.75);
-  var cfg=new Settings(new Options(),new Target(),true,(k,x,y,l,t)=>"",()=>{});
-  var v=(FrameworkElement)cfg.Content;cfg.Content=null;Panel(v,"settings.png",408,460,1.5);
+  Panel(all,"states.png",370,1422,1.25);
+  Panel(col,"finalstates.png",370,474,1.5);
+  var cfg=new Settings(new Options(),new Target(),true,(k,x,y,t)=>"",()=>{});
+  var v=(FrameworkElement)cfg.Content;cfg.Content=null;Panel(v,"settings.png",408,420,1.25);
  }
 }

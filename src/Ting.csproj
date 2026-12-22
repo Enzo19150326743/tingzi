@@ -16,6 +16,7 @@
     <Reference Include="System.Xml"/><Reference Include="WindowsBase"/><Reference Include="PresentationCore"/><Reference Include="PresentationFramework"/>
     <Reference Include="UIAutomationTypes"/>
     <Compile Include="*.cs"/>
+    <EmbeddedResource Include="..\tests\samples\q0.wav"><LogicalName>Ting.sample.wav</LogicalName></EmbeddedResource>
     <Content Include="..\app\*.dll"><Link>%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="..\app\model\*"><Link>model\%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
   </ItemGroup>

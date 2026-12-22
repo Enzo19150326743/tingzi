@@ -9,7 +9,7 @@ using System.Linq;
 
 namespace Ting {
  internal sealed class Settings:Window {
-   readonly ComboBox keys=new ComboBox(),targets=new ComboBox(),duration=new ComboBox();
+   readonly ComboBox keys=new ComboBox(),targets=new ComboBox();
    readonly CheckBox protect=new CheckBox(),hide=new CheckBox();
    readonly TextBlock status=View.T("仅在本机识别，不保存录音。","#48636B",12);
    readonly StackPanel form=new StackPanel();
@@ -49,7 +49,7 @@ namespace Ting {
    }
    static Button Btn(string label,bool solid){
       var b=new Button{Content=label,FontSize=13,Cursor=Cursors.Hand,Padding=new Thickness(17,9,17,9),BorderThickness=new Thickness(0),
-        Background=solid?View.B("#096353"):Brushes.Transparent,Foreground=solid?Brushes.White:View.B("#395259")};
+        Background=solid?View.B("#53418B"):Brushes.Transparent,Foreground=solid?Brushes.White:View.B("#395259")};
       var root=new FrameworkElementFactory(typeof(Border));
       root.SetValue(Border.CornerRadiusProperty,new CornerRadius(8));
       root.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));
@@ -59,13 +59,13 @@ namespace Ting {
       b.MouseEnter+=delegate{b.Opacity=.78;};b.MouseLeave+=delegate{b.Opacity=1;};
       return b;
    }
-   public Settings(Options opt,Target current,bool bound,Func<int,bool,bool,int,Target,string> apply,Action exit){
+   public Settings(Options opt,Target current,bool bound,Func<int,bool,bool,Target,string> apply,Action exit){
      Title="听字 · 设置";ResizeMode=ResizeMode.NoResize;Width=418;SizeToContent=SizeToContent.Height;
      Background=View.B("#F7FAF9");WindowStartupLocation=WindowStartupLocation.CenterScreen;
      FontFamily=new FontFamily("Microsoft YaHei UI");UseLayoutRounding=true;
      form.Margin=new Thickness(25,21,25,20);Content=form;
      form.Children.Add(View.Row(new View().Wave(5,View.green,false),View.Gap(10),View.T("听字",View.ink,21,true)));
-     form.Children.Add(View.H(4));form.Children.Add(View.T("按一次开始，再按一次结束并复制。","#526771",13));
+     form.Children.Add(View.H(4));form.Children.Add(View.T("手动启停，不限时长。停止后自动复制。","#526771",13));
      form.Children.Add(View.H(22));
      Enumerate(current);Field("播放来源",targets);
      targets.ToolTip="只列出有窗口的应用。指定应用的选择仅在本次运行有效。";
@@ -74,17 +74,15 @@ namespace Ting {
      for(int i=112;i<=122;i++)numbers.Add(i);
      numbers.Add(19);numbers.Add(145);foreach(int key in numbers)keys.Items.Add(Options.Name(key));
      keys.SelectedIndex=numbers.IndexOf(opt.Key);Field("启停键",keys);
-     foreach(int n in new[]{10,15,20,25,30})duration.Items.Add(n+" 秒");
-     duration.SelectedIndex=opt.Seconds/5-2;Field("自动结束",duration);
      Check("转写期间复制过其他内容时，保留剪贴板",protect,opt.Protect);
-     Check("待机时隐藏悬浮条，仅保留托盘图标",hide,opt.HideIdle);
+     Check("待机时隐藏小窗，仅保留托盘图标",hide,opt.HideIdle);
      form.Children.Add(View.H(11));status.TextWrapping=TextWrapping.Wrap;form.Children.Add(status);
      if(!bound)Warn("快捷键被占用，请选择其他按键。");
      form.Children.Add(View.H(16));
      var save=Btn("保存设置",true);save.IsDefault=true;
      save.Click+=delegate{
-       if(keys.SelectedIndex<0||duration.SelectedIndex<0||targets.SelectedItem==null)return;
-       string msg=apply(numbers[keys.SelectedIndex],protect.IsChecked==true,hide.IsChecked==true,duration.SelectedIndex*5+10,(Target)targets.SelectedItem);
+       if(keys.SelectedIndex<0||targets.SelectedItem==null)return;
+       string msg=apply(numbers[keys.SelectedIndex],protect.IsChecked==true,hide.IsChecked==true,(Target)targets.SelectedItem);
        if(String.IsNullOrEmpty(msg))Close();else Warn(msg);
      };
      var quit=Btn("退出听字",false);quit.Click+=delegate{Close();exit();};

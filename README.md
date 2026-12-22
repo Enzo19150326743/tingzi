@@ -4,20 +4,20 @@
 
 ## 下载与启动
 
-| 系统 | 下载 1.0.0 | 开始 / 停止 | 粘贴 |
+| 系统 | 下载 | 开始 / 停止 | 粘贴 |
 | --- | --- | --- | --- |
-| Windows 11 x64 | [Windows 便携版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/v1.0.0/tingzi-1.0.0-win-x64.zip) | **F8** | **Ctrl + V** |
+| Windows 11 x64 | [Windows 1.1.0 便携版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/v1.1.0/tingzi-1.1.0-win-x64.zip) | **F8** | **Ctrl + V** |
 | macOS 14.2 及以上，Apple 芯片 | [Mac 版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/v1.0.0/tingzi-1.0.0-macos-arm64.zip) | **⌥ 空格** | **⌘V** |
 
-两个安装包都带有 X-ASR 整句模型和运行库。解压即可使用，无需联网、Python 或 CUDA。[Release 页面](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.0.0) 提供校验值。请登录有仓库访问权限的 GitHub 账号，选择对应系统的附件。GitHub 自动生成的 Source code 压缩包不含模型。
+两个安装包都带有 X-ASR 整句模型和运行库。解压即可使用，无需联网、Python 或 CUDA。[Windows 1.1.0](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.1.0) 和 [Mac 1.0.0](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.0.0) 的发布页分别提供校验值。请登录有仓库访问权限的 GitHub 账号，选择对应系统的附件。GitHub 自动生成的 Source code 压缩包不含模型。
 
 ### Windows
 
-完整解压 `tingzi-1.0.0-win-x64.zip`，打开 `听字.exe`。等悬浮条出现「电脑声音 · F8 开始」后，按 **F8** 收听。部分键盘需按 **Fn + F8**。使用现有项目目录时，也可以双击根目录的「启动听字」快捷方式。
+完整解压 `tingzi-1.1.0-win-x64.zip` 后，直接打开 `听字.exe`。升级前先从系统托盘退出旧版。需要保留快捷键和窗口位置时，将原程序目录里的 `preferences.json` 复制到新版程序旁。
 
-默认收听全部播放声音，**30 秒自动停止**。点「…」可只收听指定应用、改键或将时长设为 10、15、20、25、30 秒。收听期间可以正常打字和使用空格选词。[Windows 使用说明](docs/使用说明.txt)
+等小窗显示「开始收听」。按 **F8** 收听，再按一次停止并复制，部分键盘需按 **Fn + F8**。不限制收听时长，静音时仍会等待。点击「…」可运行示例题自检，或在设置中更换快捷键和播放来源。点击结果正文可选取全文。右键托盘图标可查看、复制或忘记上一条。[Windows 使用说明](docs/使用说明.txt)
 
-<img src="docs/界面预览.png" alt="Windows 悬浮条的待机、收听和已复制状态" width="420">
+<img src="docs/界面预览.png" alt="Windows 小窗的待机、收听和已复制状态" width="420">
 
 ### Mac
 
@@ -41,8 +41,8 @@
 使用 .NET Framework 4.8 和 PowerShell。首次构建时将 Windows 便携包解压到项目根目录的 `app`，确认存在 `app\model\tokens.txt`。已登录 GitHub CLI 时可运行以下命令。
 
 ```powershell
-gh release download v1.0.0 --repo Enzo19150326743/tingzi --pattern 'tingzi-1.0.0-win-x64.zip'
-Expand-Archive -LiteralPath .\tingzi-1.0.0-win-x64.zip -DestinationPath .\app
+gh release download v1.1.0 --repo Enzo19150326743/tingzi --pattern 'tingzi-1.1.0-win-x64.zip'
+Expand-Archive -LiteralPath .\tingzi-1.1.0-win-x64.zip -DestinationPath .\app
 .\src\Build.ps1
 .\tests\Run.ps1
 .\app\听字.exe

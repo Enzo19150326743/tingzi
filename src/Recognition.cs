@@ -45,13 +45,26 @@ namespace Ting {
         engine=SherpaOnnxCreateOfflineRecognizer(ref c);
         if(engine==IntPtr.Zero)throw new InvalidDataException("模型初始化失败");
       }finally{foreach(var p in strings)Marshal.FreeHGlobal(p);}
-      Decode(new float[16000]);
+      Decode(new float[16000],0);
     }
     public static string Clean(string s){
       s=Regex.Replace(s.Trim(),@"(?<=[\u3000-\u9fff，。！？；：、])\s+(?=[\u3000-\u9fff，。！？；：、])","");
+      s=Regex.Replace(s,@"(?<![a-zA-Z])([A-Z])\s+(?=[A-Z](?![a-zA-Z]))","$1");
+      s=Regex.Replace(s,@"\s+([，。！？：；、,.!?:;])","$1");
       return Regex.IsMatch(s,@"[\p{L}\p{N}]")?s:"";
     }
-    public string Decode(float[] data){
+    // Prefix of SherpaOnnxOfflineRecognizerResult from the 2.0.4 header.
+    [StructLayout(LayoutKind.Sequential)]
+    struct Output {public IntPtr text,times; public int count; public IntPtr tokens,tokenArray;}
+    static string ReadUtf8(IntPtr text){
+      if(text==IntPtr.Zero)return "";
+      int n=0;while(n<65536 && Marshal.ReadByte(text,n)!=0)n++;
+      byte[] bytes=new byte[n]; Marshal.Copy(text,bytes,0,n);
+      return Encoding.UTF8.GetString(bytes);
+    }
+    public Phrase Decode(float[] data,double offset){
+      if(data.Length==0||data.Length>160000)throw new ArgumentOutOfRangeException("data");
+      if(data.Length<4000)Array.Resize(ref data,4000);
       lock(this){
         if(engine==IntPtr.Zero)throw new ObjectDisposedException("model");
         IntPtr stream=SherpaOnnxCreateOfflineStream(engine);
@@ -62,11 +75,16 @@ namespace Ting {
           SherpaOnnxDecodeOfflineStream(engine,stream);
           result=SherpaOnnxGetOfflineStreamResult(stream);
           if(result==IntPtr.Zero)throw new InvalidDataException();
-          IntPtr text=Marshal.ReadIntPtr(result);
-          if(text==IntPtr.Zero)return "";
-          int n=0;while(n<65536&&Marshal.ReadByte(text,n)!=0)++n;
-          byte[] bytes=new byte[n];Marshal.Copy(text,bytes,0,n);
-          return Clean(Encoding.UTF8.GetString(bytes));
+          Output o=(Output)Marshal.PtrToStructure(result,typeof(Output));
+          var phrase=new Phrase(ReadUtf8(o.text));
+          if(o.times!=IntPtr.Zero && o.tokenArray!=IntPtr.Zero && o.count>0 && o.count<=65536){
+            var times=new float[o.count];Marshal.Copy(o.times,times,0,o.count);
+            for(int i=0;i<times.Length;i++){
+              string t=ReadUtf8(Marshal.ReadIntPtr(o.tokenArray,i*IntPtr.Size));
+              if(t.Length>0)phrase.Words.Add(new Word(t,offset+times[i]));
+            }
+          }
+          return phrase;
         }finally{
           if(result!=IntPtr.Zero)SherpaOnnxDestroyOfflineRecognizerResult(result);
           SherpaOnnxDestroyOfflineStream(stream);
@@ -76,68 +94,4 @@ namespace Ting {
     public void Dispose(){lock(this){if(engine!=IntPtr.Zero){SherpaOnnxDestroyOfflineRecognizer(engine);engine=IntPtr.Zero;}}}
  }
 
- // Only the capture thread mutates the buffer. The decoder sees immutable snapshots.
- internal sealed class Utterance {
-    readonly float[] samples;
-    readonly Func<float[],string> decode;
-    int pos,lastVoice,hotFrames,planned=-1,nextAttempt,frame;
-    float framePeak;
-    Task<string> job;
-    int committed, splitAt, splitVoice;
-    string prefix="";
-#if TEST
-    public void WaitTest(){if(job!=null)job.Wait();}
-#endif
-    public int Count{get{return pos;}}
-    public int Runs{get;private set;}
-    public float Meter{get;private set;}
-    public bool HasSignal{get{return hotFrames>=6;}}
-    public Utterance(Func<float[],string> fn,int seconds){samples=new float[16000*seconds];decode=fn;}
-    public void Push(float x){
-      if(pos==samples.Length)return;
-      if(float.IsNaN(x)||float.IsInfinity(x))x=0;
-      samples[pos++]=x;framePeak=Math.Max(framePeak,Math.Abs(x));
-      if(++frame==160){
-        Meter=Math.Max(Meter*.84f,(float)Math.Min(1,Math.Sqrt(framePeak)*1.9));
-        if(framePeak>.0006f){lastVoice=pos;hotFrames++;}
-        framePeak=0;frame=0;
-      }
-    }
-    public void Poll(int quietMs){
-      if(!HasSignal||planned==lastVoice||pos<nextAttempt||Math.Max((pos-lastVoice)/16,quietMs)<180)return;
-      if(job!=null&&!job.IsCompleted)return;
-      StartJob(true); nextAttempt=pos+16000;
-    }
-    void StartJob(bool pause){
-      // Reuse a completed phrase only across a genuine pause, with enough new speech
-      // for an independent decode. A short correction instead re-opens the phrase.
-      if(splitAt>committed && lastVoice-splitAt>=24000 && hotFrames-splitVoice>=70
-         && job!=null && job.Status==TaskStatus.RanToCompletion && job.Result.Length>prefix.Length){
-        prefix=job.Result;
-        // A pause inside a dependent clause can look like a sentence end to an
-        // isolated decoder. Only normalise punctuation at this exact join.
-        prefix=Regex.Replace(prefix,@"(如果[^。？！，]{1,35}|假如[^。？！，]{1,35}|过程中|之前|之后|的时候|的话|按照[^。？！，]{1,18})。$", "$1，");
-        committed=splitAt;
-      }
-      splitAt=0;
-      planned=lastVoice;Runs++;
-      int n=Math.Min(pos,lastVoice+3200);
-      float[] snap=new float[Math.Max(4000,n-committed)];
-      float max=0;
-      for(int i=committed;i<n;i++)max=Math.Max(max,Math.Abs(samples[i]));
-      float gain=max<.18f?Math.Min(12,.38f/Math.Max(max,.0001f)):1;
-      for(int i=committed;i<n;i++)snap[i-committed]=samples[i]*gain;
-      if(pause && lastVoice-committed>=96000 && pos-lastVoice>=2880){
-        splitAt=lastVoice+1440;splitVoice=hotFrames;
-      }
-      string head=prefix;
-      job=Task.Run(()=>head+decode(snap));
-    }
-    public Task<string> Finish(){
-      if(framePeak>.0006f)lastVoice=pos;
-      if(!HasSignal)return Task.FromResult("");
-      if(planned!=lastVoice||job==null||job.IsFaulted)StartJob(false);
-      return job;
-    }
- }
 }

@@ -6,7 +6,8 @@ $flags=@('/nologo','/platform:x64','/target:winexe','/optimize+','/unsafe',
          '/r:System.Xaml.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
          '/r:System.Runtime.Serialization.dll',"/r:$fw\WPF\PresentationFramework.dll",
          "/r:$fw\WPF\PresentationCore.dll","/r:$fw\WPF\WindowsBase.dll",
-         "/r:$fw\WPF\UIAutomationTypes.dll","/win32icon:$PSScriptRoot\Ting.ico",
+         "/r:$fw\WPF\UIAutomationTypes.dll","/resource:$PSScriptRoot\..\tests\samples\q0.wav,Ting.sample.wav",
+         "/win32icon:$PSScriptRoot\Ting.ico",
          "/out:$Destination\听字.exe")
 $sourceFiles=(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File).FullName
 & "$fw\csc.exe" @flags @sourceFiles

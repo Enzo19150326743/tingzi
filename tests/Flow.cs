@@ -26,10 +26,10 @@ namespace Ting {
     await WaitFor(()=>available,"targeted audio");
     FireKey();await WaitFor(()=>ui.stage==Stage.Listening,"first key starts");
     Action("cancel");await Task.Delay(120);
-    Assert(ui.stage==Stage.Silent&&!Busy,"cancel");
-    pref.Seconds=10;
+    Assert(ui.stage==Stage.Idle&&!Busy,"cancel");
+    pref.Protect=true;
     FireKey();await WaitFor(()=>ui.stage==Stage.Listening,"second recording after cancel");
-    var data=File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"..\tests\samples\q0.wav"));int first=System.Text.Encoding.ASCII.GetString(data,0,128).IndexOf("data")+8;
+    var data=File.ReadAllBytes(Path.Combine("tests","samples","q0.wav"));int first=System.Text.Encoding.ASCII.GetString(data,0,128).IndexOf("data")+8;
     for(int i=first;i<data.Length-1;i+=2){short n=(short)(BitConverter.ToInt16(data,i)/95);data[i]=(byte)n;data[i+1]=(byte)(n>>8);}
     using(var player=new SoundPlayer(new MemoryStream(data))){
        player.Load();await Task.Delay(120);await Task.Run(()=>player.PlaySync());
@@ -38,10 +38,19 @@ namespace Ting {
        Console.WriteLine(ui.stage+" "+ui.hint+" "+ui.text+" "+ui.ms);
        Assert(ui.stage==Stage.Manual&&ui.text.Contains("自我介绍"),"transcript held and focus safe");
     }
-    Action("open");Assert(ui.expanded,"expand");Action("fold");Assert(!ui.expanded,"fold");
+    var saved=ui.text;
+    Begin(true);await WaitFor(()=>ui.stage==Stage.Listening,"self-check start");
+    await WaitFor(()=>!Busy,"self-check end");
+    Assert(ui.hint.Contains("自检通过")&&ui.text==saved,"sample recognized without replacing last");
+    Assert(View.Duration(67)=="01:07"&&View.Duration(3600)=="1:00:00","timer format");
     FireKey();await WaitFor(()=>ui.stage==Stage.Listening,"restart");
-    clipboard=0;await WaitFor(()=>!Busy,"auto-stop",12500);
+    clipboard=0;
+    await Task.Delay(31300);
+    Console.WriteLine("elapsed="+ui.elapsed.ToString("0.0")+"s quiet="+ui.quiet);
+    Assert(ui.stage==Stage.Listening&&ui.quiet&&ui.elapsed>30,"still listening after 30 seconds of silence");
+    FireKey();await WaitFor(()=>!Busy,"manual stop");
     Assert(ui.stage==Stage.Silent && ui.text.Contains("自我介绍"),"silence does not replace previous result");
+    Forget();Assert(ui.text==""&&ui.stage==Stage.Idle,"forget");
     Console.WriteLine("COMPLETE");
    }catch(Exception ex){Console.WriteLine("ERROR "+ex);Environment.ExitCode=1;}
    finally{Close();}

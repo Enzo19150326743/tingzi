@@ -21,16 +21,16 @@ namespace Ting {
    readonly ConcurrentQueue<Action> actions=new ConcurrentQueue<Action>();
    readonly AutoResetEvent trigger=new AutoResetEvent(false);
    readonly Thread thread;
-   readonly Stopwatch listening=new Stopwatch(),lastPacket=new Stopwatch();
+   readonly Stopwatch lastPacket=new Stopwatch();
    Model model;
    Audio audio;
-   Utterance current;
+   AudioFeed current;
    Target target=new Target();
-   int seconds,ticket;
+   int ticket;
    volatile bool quitting;
    public volatile float Level;
    public Action<int,string,string> Notify;
-   public Action<int,Task<string>,long,bool> Final;
+   public Action<int,AudioFeed,long,bool> Final;
    public static long Now{get{return Stopwatch.GetTimestamp();}}
    public static double Since(long t){return (Now-t)*1000.0/Stopwatch.Frequency;}
    public Session(){
@@ -47,17 +47,21 @@ namespace Ting {
    public void Connect(Target app,int sequence){
       Post(delegate{
         ticket=sequence;target=app;
-        current=null;CloseAudio();
+        if(current!=null)current.Cancel();current=null;CloseAudio();
         if(model==null)model=new Model(AppDomain.CurrentDomain.BaseDirectory,2);
         Prepare();Notify(ticket,"ready","");
       });
    }
-   public void Begin(int sequence,int limit){
+   public void Begin(int sequence,bool check){
       Post(delegate{
-        ticket=sequence;seconds=limit;Level=0;
-        Prepare();
-        current=new Utterance(model.Decode,limit);
-        audio.Start();listening.Restart();lastPacket.Restart();
+        ticket=sequence;Level=0;
+        if(check){
+          CloseAudio();
+          using(var proc=Process.GetCurrentProcess())audio=new Audio(proc.Id);
+        }else Prepare();
+        current=new AudioFeed(model);
+        audio.Start();lastPacket.Restart();
+        Notify(ticket,"started","");
       });
    }
    public void End(int sequence,long t){
@@ -67,14 +71,14 @@ namespace Ting {
       audio.Drain(current);
       var finished=current;current=null;
       bool gap=audio.Discontinuities>0;
-      var task=finished.Finish();
-      Final(ticket,task,t,gap);
+      finished.Close();
+      Final(ticket,finished,t,gap);
       CloseAudio();
    }
    public void Cancel(int sequence){
       Post(delegate{
         if(ticket!=sequence)return;
-        current=null;Level=0;CloseAudio();
+        if(current!=null)current.Cancel();current=null;Level=0;CloseAudio();
       });
    }
    void Work(){
@@ -84,19 +88,20 @@ namespace Ting {
          if(quitting)break;
          if(current!=null){
            int n=audio.Drain(current);
-           if(n!=0)lastPacket.Restart();
-           Level=lastPacket.ElapsedMilliseconds>100?0:current.Meter;
-           if(listening.ElapsedMilliseconds>=seconds*1000||current.Count>=seconds*16000){Complete(Now);continue;}
-           current.Poll((int)lastPacket.ElapsedMilliseconds);
+           if(n>0){
+             lastPacket.Restart();
+             Level=Math.Max(Level*.80f,(float)Math.Min(1,Math.Sqrt(audio.Peak)*2));
+           }else if(lastPacket.ElapsedMilliseconds>80)Level=0;
+           if(current.Result.IsFaulted)throw new InvalidOperationException("转写失败",current.Result.Exception);
          }
          trigger.WaitOne(current==null?Timeout.Infinite:6);
        }catch(Exception ex){
-         current=null;CloseAudio();Level=0;
-         string msg=model==null?"模型加载失败":!target.Valid()?"目标应用已关闭":"播放设备连接失败";
+         if(current!=null)current.Cancel();current=null;CloseAudio();Level=0;
+         string msg=ex is InvalidOperationException?ex.Message:model==null?"模型加载失败":!target.Valid()?"目标应用已关闭":"播放设备连接失败";
          Notify(ticket,"error",msg+"（"+ex.HResult.ToString("X8")+"）");
        }
      }
-     current=null;CloseAudio();
+     if(current!=null)current.Cancel();current=null;CloseAudio();
      if(model!=null)model.Dispose();
    }
    public void Dispose(){quitting=true;trigger.Set();if(thread.Join(1200))trigger.Dispose();}

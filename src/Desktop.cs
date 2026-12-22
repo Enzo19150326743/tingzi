@@ -10,14 +10,13 @@ namespace Ting {
    [DataMember]public int Key=119;
    [DataMember]public bool Protect=true;
    [DataMember]public bool HideIdle=false;
-   [DataMember]public int Seconds=30;
    [DataMember]public double X=-1;
    [DataMember]public double Y=-1;
    static string file{get{return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"preferences.json");}}
    public static Options Load(){
      try{using(var input=File.OpenRead(file)){
         var v=(Options)new DataContractJsonSerializer(typeof(Options)).ReadObject(input);
-        if(v==null||!Allowed(v.Key)||v.Seconds<10||v.Seconds>30)return new Options();
+        if(v==null||!Allowed(v.Key))return new Options();
         return v;
      }}catch{return new Options();}
    }

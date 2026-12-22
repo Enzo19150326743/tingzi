@@ -70,8 +70,9 @@ namespace Ting {
    }
    public void Start(){started=false;Discontinuities=0;device.Start();active=true;}
    public void Stop(){if(active){active=false;device.Stop();device.Reset();}}
-   public unsafe int Drain(Utterance session) {
-      int total=0,n;
+   public float Peak{get;private set;}
+   public unsafe int Drain(AudioFeed session) {
+      Peak=0;int total=0,n;
       for(int j=0;j<40;j++){
         reader.GetNextPacketSize(out n);if(n==0)break;
         IntPtr mem;uint flags;ulong pos,ts;
@@ -81,7 +82,11 @@ namespace Ting {
           if((flags&1)!=0&&started)Discontinuities++;
           bool silent=(flags&2)!=0||mem==IntPtr.Zero;
           short* samples=(short*)mem.ToPointer();
-          for(int i=0;i<n;i++)session.Push(silent?0:samples[i]/32768f);
+          var block=new float[n];
+          if(!silent)for(int i=0;i<n;i++){
+             block[i]=samples[i]/32768f;Peak=Math.Max(Peak,Math.Abs(block[i]));
+          }
+          session.Send(block);
           total+=n;started=true;
         } finally{reader.ReleaseBuffer(n);}
       }
