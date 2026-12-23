@@ -24,5 +24,12 @@ try {
   $key=$name.Replace('app\','').Replace('docs\licenses\','').Replace('docs\','').Replace('\','/')
   [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,(Join-Path $base $name),$key,[IO.Compression.CompressionLevel]::Optimal) | Out-Null
  }
+ # Use a clean TwoStep preset. Never read the machine's own preferences.
+ $profileEntry=$archive.CreateEntry('preferences.json')
+ $stream=$profileEntry.Open()
+ try {
+  $bytes=[Text.Encoding]::UTF8.GetBytes('{"Key":131139,"Protect":false,"HideIdle":false,"X":-1,"Y":-1}')
+  $stream.Write($bytes,0,$bytes.Length)
+ } finally {$stream.Dispose()}
 } finally {$archive.Dispose()}
 Get-FileHash -LiteralPath $zipPath -Algorithm SHA256

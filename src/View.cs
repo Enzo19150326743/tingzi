@@ -11,6 +11,8 @@ namespace Ting {
 public enum Stage { Idle, Starting, Listening, Thinking, Copied, Manual, Silent, Fail, Loading }
 public class View {
  public Stage stage;
+ public bool pair,two,paused,queued,pauseKey,cancelKey;
+ public string pasteHint="";
  public string key="F8",source="电脑声音",text="",hint="",ms="";
  public Action<string> act;
  public double elapsed=0,level=0;
@@ -109,16 +111,22 @@ public class View {
    string title="听字",body=hint,button="开始收听",help="开始",cmd="toggle",tint=lilac;
    switch(stage){
      case Stage.Idle:
+       if(two&&body=="")body="回溯 5 秒电脑声音"+(pauseKey?"  ·  F8 暂停":"")+"\nCtrl+V 停止并复制，再按一次粘贴。";
+       if(pair&&body=="")body="Ctrl+C 开始，Ctrl+V 停止并粘贴。\n普通复制已暂停，点 × 退出听字。";
        if(body=="")body=source=="电脑声音"?"仅收听电脑声音，不使用麦克风。\n再按一次快捷键，停止并复制。":"仅收听 "+source+" 的播放声音。\n再按一次快捷键，停止并复制。";
        break;
-     case Stage.Loading:title="加载模型";button="请稍候";break;
+     case Stage.Loading:title=two?"准备中":"加载模型";button="请稍候";break;
      case Stage.Starting:title="正在连接";button="取消";cmd="cancel";help="取消";body="正在连接电脑播放声音…";break;
      case Stage.Listening:title=testing?"系统声音自检":quiet?"等待声音":"收听中";button=testing?"结束自检":"停止并复制";help="停止";break;
-     case Stage.Thinking:title="正在整理";body="正在处理最后几个字…";button="请稍候";break;
-     case Stage.Copied:title=lost?"已复制 · 音频有中断":"已复制 · Ctrl+V 粘贴";tint=mint;body=text;button="再次复制";help="再录一题";cmd="copy";break;
+     case Stage.Thinking:title="正在转写";body=two&&!testing?(queued?"已收到粘贴请求，请保持光标位置。":"现在可按 Ctrl+V，识别完成后粘贴。"):"正在处理最后几个字…";button=queued?"等待粘贴":"请稍候";break;
+     case Stage.Copied:title=pasteHint!=""?pasteHint:lost?"已复制 · 音频有中断":"已复制 · Ctrl+V 粘贴";tint=mint;body=text;button="再次复制";help="再录一题";cmd="copy";break;
      case Stage.Manual:title=hint;tint=gold;body=text;button="复制转写";cmd="copy";break;
      case Stage.Silent:title="未识别到语音";button="重试";break;
      case Stage.Fail:title="需要处理";tint=gold;button="重试";cmd="retry";break;
+   }
+   if(paused){
+     title="已暂停";tint=gold;body=hint==""?"普通复制粘贴已恢复，声音回溯已清空。":hint;
+     button="恢复听字";cmd="toggle";help="恢复";
    }
    var p=new Canvas{Width=318,Height=130,Background=Brushes.Transparent};
    if(live){
@@ -134,9 +142,10 @@ public class View {
    }else if(copied)Put(p,Box(I("\uE73E","#154434",14),mint,11,4,4),15,11);
    else Put(p,Wave(7,lilac,false),15,13);
    Put(p,T(title,tint,14,true),live?35:copied?46:52,11);
-   if(copied && ms!="")Put(p,T(ms+" ms",gray,11.5),193,14);
+   if(copied && ms!=""&&(!two||pasteHint==""))Put(p,T(ms+" ms",gray,11.5),two?180:193,14);
+   if(two&&!paused)Put(p,Hit(I("\uE769",gray,12),"pause","暂停听字，恢复普通复制",null,6,6,7),218,6);
    Put(p,Hit(I("\uE712",gray,16),"menu","更多选项",null,6,6,7),247,6);
-   Put(p,Hit(I("\uE711",gray,13),"dismiss",live||stage==Stage.Starting||stage==Stage.Thinking?"取消本次，不复制":"隐藏小窗",null,6,7,8),288,6);
+   Put(p,Hit(I("\uE711",gray,13),"dismiss",live||stage==Stage.Starting||stage==Stage.Thinking?"取消本次，不复制":pair?"退出听字，恢复普通复制":"隐藏小窗",null,6,7,8),288,6);
    if(result){
      var reader=Hit(Fitted(body,267,white),"open","查看完整转写",null,0,0,0);
      reader.Width=284;reader.Height=44;Put(p,reader,15,38);
@@ -144,7 +153,16 @@ public class View {
    }else if(!live||testing)Put(p,Fitted(body,287,gray),15,38);
    if(manual)Put(p,T("点正文查看全文",gray,12.5),15,94);
    else if(!disabled){
-     if(bound){Put(p,T(key,gray,13,true),15,94);Put(p,T(help,gray,12.5,true),71,94);}
+     if(bound){
+       string label=pair&&live&&!testing?"Ctrl+V":key;
+       if(pair&&live&&testing){label="自检中";help="";}
+       if(pair&&live&&!testing)help=two?"停止并复制":"停止并粘贴";
+       if(two&&live&&!testing&&cancelKey)help="停止 · Esc 取消";
+       if(paused)label=pauseKey?"F8":"";
+       if(two&&copied&&pasteHint==""){label="Ctrl+V";help="粘贴";}
+       if(pair&&stage==Stage.Starting){label="Ctrl+V";help="停止";}
+       Put(p,T(label,gray,13,true),15,94);Put(p,T(help,gray,12.5,true),pair?77:71,94);
+     }
      else Put(p,T("点右侧按钮",gray,12.5),15,94);
    }
    var square=Box(null,ink,2.5);square.Width=square.Height=9;

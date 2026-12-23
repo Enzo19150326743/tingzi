@@ -1,21 +1,25 @@
 # 听字
 
-把电脑里播放的人声转成可以直接粘贴的文字。按一次快捷键开始收听，再按一次停止并复制全文。收听时悬浮窗显示音量和时长，停止后显示识别结果。
+把电脑里播放的人声转成可以直接粘贴的文字。Windows 版支持回溯最近 5 秒，Mac 版用同一个快捷键启停。收听时悬浮窗显示音量和时长，停止后显示识别结果。
 
 ## 下载与启动
 
 | 系统 | 下载 | 开始 / 停止 | 粘贴 |
 | --- | --- | --- | --- |
-| Windows 11 x64 | [Windows 1.1.0 便携版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/v1.1.0/tingzi-1.1.0-win-x64.zip) | **F8** | **Ctrl + V** |
+| Windows 11 x64 | [Windows 1.2.0 便携版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/v1.2.0/tingzi-1.2.0-win-x64.zip) | **Ctrl+C** 开始，**Ctrl+V** 停止并复制 | 再按 **Ctrl+V** |
 | macOS 14.2 及以上，Apple 芯片 | [Mac 版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/v1.0.0/tingzi-1.0.0-macos-arm64.zip) | **⌥ 空格** | **⌘V** |
 
-两个安装包都带有 X-ASR 整句模型和运行库。解压即可使用，无需联网、Python 或 CUDA。[Windows 1.1.0](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.1.0) 和 [Mac 1.0.0](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.0.0) 的发布页分别提供校验值。请登录有仓库访问权限的 GitHub 账号，选择对应系统的附件。GitHub 自动生成的 Source code 压缩包不含模型。
+两个安装包都带有 X-ASR 整句模型和运行库。解压即可使用，无需联网、Python 或 CUDA。[Windows 1.2.0](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.2.0) 和 [Mac 1.0.0](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.0.0) 的发布页分别提供校验值。请登录有仓库访问权限的 GitHub 账号，选择对应系统的附件。GitHub 自动生成的 Source code 压缩包不含模型。
 
 ### Windows
 
-完整解压 `tingzi-1.1.0-win-x64.zip` 后，直接打开 `听字.exe`。升级前先从系统托盘退出旧版。需要保留快捷键和窗口位置时，将原程序目录里的 `preferences.json` 复制到新版程序旁。
+请退出旧版，把 `tingzi-1.2.0-win-x64.zip` 解压到新目录，打开 `听字.exe`。新包预设两次 Ctrl+V 模式。要沿用旧版快捷键和窗口位置，可用原来的 `preferences.json` 覆盖新版配置。
 
-等小窗显示「开始收听」。按 **F8** 收听，再按一次停止并复制，部分键盘需按 **Fn + F8**。不限制收听时长，静音时仍会等待。点击「…」可运行示例题自检，或在设置中更换快捷键和播放来源。点击结果正文可选取全文。右键托盘图标可查看、复制或忘记上一条。[Windows 使用说明](docs/使用说明.txt)
+1. **Ctrl+C** 开始收听，自动补入待机期间最近最多 5 秒的电脑声音。回溯不越过上一次结束或取消的位置。
+2. **第一次 Ctrl+V** 停止并复制。可以立即切换输入框，也可以直接按 Ctrl+C 开始下一题。
+3. **第二次 Ctrl+V** 粘贴。如果还在转写，听字会等到复制完成再尝试粘贴一次，期间请保持光标位置。若已开始下一题，Ctrl+V 会结束新题，旧题可从「… → 最近三条」找回。
+
+**Esc** 取消当前收听。**F8** 暂停并恢复普通复制粘贴，再按一次重新启用。部分键盘需按 Fn + F8。待机时点 × 退出。点「…」可自检，或在设置中改用一次 Ctrl+V、单键启停和指定播放来源。[Windows 使用说明](docs/使用说明.txt)
 
 <img src="docs/界面预览.png" alt="Windows 小窗的待机、收听和已复制状态" width="420">
 
@@ -29,9 +33,9 @@
 
 ## 复制与隐私
 
-- 看到「已复制」后即可粘贴，点结果正文可查看全文。点 × 取消本次收听。
-- 默认开启剪贴板保护。如果收听期间另复制了内容，听字会保留新内容。点「复制转写」才会覆盖。
-- 识别在本机完成，不打开麦克风，不保存录音或转写历史。最近一次结果保留在内存中，剪贴板中的文字由操作系统管理。
+- Windows 便携包默认让转写结果覆盖剪贴板。如需保留收听期间新复制的内容，请在设置里开启剪贴板保护。Mac 版默认保留新复制的内容。
+- Windows 两次 Ctrl+V 模式在待机时持续缓存最近 5 秒电脑声音。F8 暂停会停止采音并清空回溯。运行时 Ctrl+C 也会占用终端中断键。
+- 两端都在本机识别，不开麦克风，不保存录音文件。Windows 在内存中保留最近三条文字，Mac 保留上一条。系统剪贴板由操作系统管理。
 - 同时播放的其他人声也可能被转写。转写他人声音前，请确认已获许可。
 
 ## 开发与测试
@@ -41,8 +45,8 @@
 使用 .NET Framework 4.8 和 PowerShell。首次构建时将 Windows 便携包解压到项目根目录的 `app`，确认存在 `app\model\tokens.txt`。已登录 GitHub CLI 时可运行以下命令。
 
 ```powershell
-gh release download v1.1.0 --repo Enzo19150326743/tingzi --pattern 'tingzi-1.1.0-win-x64.zip'
-Expand-Archive -LiteralPath .\tingzi-1.1.0-win-x64.zip -DestinationPath .\app
+gh release download v1.2.0 --repo Enzo19150326743/tingzi --pattern 'tingzi-1.2.0-win-x64.zip'
+Expand-Archive -LiteralPath .\tingzi-1.2.0-win-x64.zip -DestinationPath .\app
 .\src\Build.ps1
 .\tests\Run.ps1
 .\app\听字.exe

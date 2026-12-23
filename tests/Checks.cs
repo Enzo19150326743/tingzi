@@ -23,6 +23,7 @@ class Checks {
  static void Feed(Utterance u,int n,float x){for(int i=0;i<n;i++)u.Push(x);}
  static int Main(string[] a){
    try{
+     CopyKeysChecks.Test();
      var u=new Utterance((s,t)=>new Phrase("unexpected"));
      Feed(u,90*16000,0);
      Require(u.Finish()==""&&u.Runs==0,"90s silence");

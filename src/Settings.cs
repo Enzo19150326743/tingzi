@@ -71,11 +71,22 @@ namespace Ting {
      targets.ToolTip="只列出有窗口的应用。指定应用的选择仅在本次运行有效。";
      var note=View.T("指定应用仅本次生效，重启后恢复所有电脑声音。","#526771",12);
      note.Margin=new Thickness(0,-6,0,15);form.Children.Add(note);
+     numbers.Add(Options.TwoStep);numbers.Add(Options.CopyPaste);
      for(int i=112;i<=122;i++)numbers.Add(i);
-     numbers.Add(19);numbers.Add(145);foreach(int key in numbers)keys.Items.Add(Options.Name(key));
+     numbers.Add(19);numbers.Add(145);foreach(int key in numbers)keys.Items.Add(key==Options.TwoStep?"Ctrl+C 开始，两次 Ctrl+V":key==Options.CopyPaste?"Ctrl+C 开始，Ctrl+V 停止并粘贴":Options.Name(key));
      keys.SelectedIndex=numbers.IndexOf(opt.Key);Field("启停键",keys);
+     var warning=View.T("听字运行时接管 Ctrl+C，待机点 × 退出。\nCtrl+V 只在收听时接管，按下后粘贴到当前光标。","#76420D",12);
+     warning.Margin=new Thickness(0,-4,0,12);
+     form.Children.Add(warning);
      Check("转写期间复制过其他内容时，保留剪贴板",protect,opt.Protect);
      Check("待机时隐藏小窗，仅保留托盘图标",hide,opt.HideIdle);
+     Action refresh=delegate{
+       bool pair=keys.SelectedIndex==0||keys.SelectedIndex==1;
+       warning.Text=keys.SelectedIndex==0?"Ctrl+V 停止并复制，再按一次粘贴，可提前按。\n待机回溯 5 秒电脑声音。F8 暂停，Esc 取消本题。":"听字运行时接管 Ctrl+C，待机点 × 退出。\nCtrl+V 只在收听时接管，按下后粘贴到当前光标。";
+       warning.Visibility=pair?Visibility.Visible:Visibility.Collapsed;
+       hide.IsEnabled=!pair;
+     };
+     keys.SelectionChanged+=delegate{refresh();};refresh();
      form.Children.Add(View.H(11));status.TextWrapping=TextWrapping.Wrap;form.Children.Add(status);
      if(!bound)Warn("快捷键被占用，请选择其他按键。");
      form.Children.Add(View.H(16));

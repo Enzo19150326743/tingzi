@@ -6,7 +6,7 @@ using System.Windows.Media;
 namespace Ting {
  internal sealed class Reader:Window {
    public Reader(string text,Action copy){
-     Title="听字 · 最近一次转写";Width=480;Height=330;MinWidth=320;MinHeight=200;
+     Title="听字 · 转写全文";Width=480;Height=330;MinWidth=320;MinHeight=200;
      WindowStartupLocation=WindowStartupLocation.CenterScreen;Topmost=true;
      Background=View.B("#FAF9FF");FontFamily=new FontFamily("Microsoft YaHei UI");
      var layout=new DockPanel{Margin=new Thickness(18)};

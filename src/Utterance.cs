@@ -129,8 +129,8 @@ namespace Ting {
     readonly Utterance u;
     public readonly Task<string> Result;
     public bool HadSignal {get{return u.HadSignal;}}
-    public AudioFeed(Model model){
-      u=new Utterance(model.Decode);
+    public AudioFeed(Task<Model> model){
+      u=new Utterance((samples,offset)=>model.GetAwaiter().GetResult().Decode(samples,offset));
       Result=Task.Factory.StartNew<string>(Consume,CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
     }
     string Consume(){

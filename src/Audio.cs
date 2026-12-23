@@ -71,7 +71,7 @@ namespace Ting {
    public void Start(){started=false;Discontinuities=0;device.Start();active=true;}
    public void Stop(){if(active){active=false;device.Stop();device.Reset();}}
    public float Peak{get;private set;}
-   public unsafe int Drain(AudioFeed session) {
+   public unsafe int Drain(Action<float[]> send) {
       Peak=0;int total=0,n;
       for(int j=0;j<40;j++){
         reader.GetNextPacketSize(out n);if(n==0)break;
@@ -86,7 +86,7 @@ namespace Ting {
           if(!silent)for(int i=0;i<n;i++){
              block[i]=samples[i]/32768f;Peak=Math.Max(Peak,Math.Abs(block[i]));
           }
-          session.Send(block);
+          send(block);
           total+=n;started=true;
         } finally{reader.ReleaseBuffer(n);}
       }

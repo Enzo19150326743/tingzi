@@ -7,6 +7,8 @@ using System.Runtime.Serialization.Json;
 using System.Threading.Tasks;
 namespace Ting {
  [DataContract] internal sealed class Options {
+   public const int CopyPaste=0x10043,TwoStep=0x20043;
+   public static bool Pair(int n){return n==TwoStep||n==CopyPaste;}
    [DataMember]public int Key=119;
    [DataMember]public bool Protect=true;
    [DataMember]public bool HideIdle=false;
@@ -20,8 +22,8 @@ namespace Ting {
         return v;
      }}catch{return new Options();}
    }
-   public static bool Allowed(int n){return n>=112&&n<=122||n==19||n==145;}
-   public static string Name(int n){return n==19?"Pause":n==145?"ScrLk":"F"+(n-111);}
+   public static bool Allowed(int n){return Pair(n)||n>=112&&n<=122||n==19||n==145;}
+   public static string Name(int n){return Pair(n)?"Ctrl+C":n==19?"Pause":n==145?"ScrLk":"F"+(n-111);}
    public bool Save(){
      try{
         using(var output=File.Create(file+".tmp"))new DataContractJsonSerializer(typeof(Options)).WriteObject(output,this);
@@ -39,6 +41,7 @@ namespace Ting {
    [DllImport("user32.dll")]internal static extern int GetWindowLong(IntPtr h,int index);
    [DllImport("user32.dll")]internal static extern int SetWindowLong(IntPtr h,int index,int val);
    [DllImport("user32.dll")]internal static extern uint GetClipboardSequenceNumber();
+   [DllImport("user32.dll")]static extern IntPtr GetClipboardOwner();
    [DllImport("user32.dll")]static extern bool OpenClipboard(IntPtr h);
    [DllImport("user32.dll")]static extern bool EmptyClipboard();
    [DllImport("user32.dll")]static extern bool CloseClipboard();
@@ -47,7 +50,7 @@ namespace Ting {
    [DllImport("kernel32.dll")]static extern IntPtr GlobalLock(IntPtr h);
    [DllImport("kernel32.dll")]static extern bool GlobalUnlock(IntPtr h);
    [DllImport("kernel32.dll")]static extern IntPtr GlobalFree(IntPtr h);
-   public static async Task<Commit> Copy(IntPtr owner,string text,uint initial,bool protect,Func<bool> valid){
+   public static async Task<Commit> Copy(IntPtr owner,string text,uint initial,bool protect,Func<bool> valid,Action<uint> written=null){
      if(String.IsNullOrWhiteSpace(text))return Commit.Aborted;
      byte[] bytes=Encoding.Unicode.GetBytes(text+"\0");
      IntPtr h=GlobalAlloc(2,(UIntPtr)bytes.Length);
@@ -62,8 +65,15 @@ namespace Ting {
          try {
            if(protect&&(initial==0||GetClipboardSequenceNumber()!=initial))return Commit.Changed;
            if(!EmptyClipboard()||SetClipboardData(13,h)==IntPtr.Zero)return Commit.Busy;
-           h=IntPtr.Zero;return Commit.Copied;
+           h=IntPtr.Zero;
          }finally{CloseClipboard();}
+         // Windows can synthesize extra text formats on CloseClipboard.
+         // Snapshot the final sequence only if we still own the data.
+         if(written!=null){
+           uint seq=GetClipboardSequenceNumber();
+           written(GetClipboardOwner()==owner?seq:0);
+         }
+         return Commit.Copied;
        }
        return Commit.Busy;
      }finally{if(h!=IntPtr.Zero)GlobalFree(h);}

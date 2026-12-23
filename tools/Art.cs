@@ -45,7 +45,7 @@ class Art{
   Application a=new Application();DrawIcon();
   var col=new StackPanel();var all=new StackPanel();
   foreach(Stage s in new Stage[]{Stage.Idle,Stage.Listening,Stage.Copied,Stage.Manual,Stage.Silent,Stage.Loading,Stage.Starting,Stage.Fail,Stage.Thinking}){
-   var u=new View{stage=s,ms="152",text="你刚才提到这个方案能节省时间，具体节省了多少？你们是怎么统计出来的？",
+   var u=new View{pair=true,two=true,cancelKey=true,pauseKey=true,key="Ctrl+C",stage=s,ms="152",text="你刚才提到这个方案能节省时间，具体节省了多少？你们是怎么统计出来的？",
      hint=s==Stage.Manual?"未覆盖剪贴板":s==Stage.Fail?"播放设备连接失败，请检查播放来源后重试。":s==Stage.Silent?"剪贴板未改动。请确认有声音播放，\n或点「…」运行自检。":s==Stage.Loading?"正在准备本地语音模型…":""};
    for(int i=0;i<56;i++)u.Update(67,.12+.75*Math.Abs(Math.Sin(i*.9)*Math.Cos(i*.17)));
    all.Children.Add(new Border{Height=158,Child=u.Build()});
@@ -53,7 +53,7 @@ class Art{
   }
   Panel(all,"states.png",370,1422,1.25);
   Panel(col,"finalstates.png",370,474,1.5);
-  var cfg=new Settings(new Options(),new Target(),true,(k,x,y,t)=>"",()=>{});
-  var v=(FrameworkElement)cfg.Content;cfg.Content=null;Panel(v,"settings.png",408,420,1.25);
+  var cfg=new Settings(new Options{Key=Options.TwoStep,Protect=false},new Target(),true,(k,x,y,t)=>"",()=>{});
+  var v=(FrameworkElement)cfg.Content;cfg.Content=null;Panel(v,"settings.png",408,500,1.25);
  }
 }
