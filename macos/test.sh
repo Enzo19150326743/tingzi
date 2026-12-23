@@ -15,10 +15,14 @@ case "$MODE" in
     compile_swift "${LINK[@]}" "${CORE[@]}" macos/Tests/Regression.swift -o "$BUILD/regression"
     "$BUILD/regression" "$MODEL"
     ;;
-  flow|bench) ;;
-  *) echo 'Usage: macos/test.sh [quick|flow|bench|all]' >&2; exit 1 ;;
+  dual|flow|bench) ;;
+  *) echo 'Usage: macos/test.sh [quick|dual|flow|bench|all]' >&2; exit 1 ;;
 esac
-if [[ "$MODE" != quick ]]; then
+if [[ "$MODE" == dual || "$MODE" == all ]]; then
+  compile_swift "${LINK[@]}" -D TESTING macos/Sources/*.swift macos/Tests/Dual.swift -o "$BUILD/dual"
+  "$BUILD/dual" "$MODEL" | tee "$BUILD/dual.log"
+fi
+if [[ "$MODE" != quick && "$MODE" != dual ]]; then
   python3 macos/Tests/cases.py
 fi
 if [[ "$MODE" == flow || "$MODE" == all ]]; then

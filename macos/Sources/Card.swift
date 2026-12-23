@@ -18,12 +18,18 @@ struct Display {
     var latency = ""
     var canRead: Bool { stage == .copied || stage == .manual }
     var isCheck = false
+    var mode: Mode = .toggle
+    var paused = false
+    var source = "电脑声音"
+    var feedback = ""
     var status: String {
+        if paused && stage == .ready { return "听字已暂停" }
+        if !feedback.isEmpty { return feedback }
         if isCheck && stage == .live { return "系统声音自检" }
         switch stage {
         case .loading: return "加载模型"
         case .starting: return "正在连接"
-        case .ready: return "听字"
+        case .ready: return mode.rewind ? "听字 · 回溯 5 秒" : "听字"
         case .live: return quiet ? "等待声音" : "收听中"
         case .ending: return "正在整理"
         case .copied: return "已复制 · ⌘V 粘贴"
@@ -36,7 +42,14 @@ struct Display {
         if !transcript.isEmpty { return transcript }
         switch stage {
         case .loading: return "正在准备本地语音模型…"
-        case .ready: return "仅收听电脑声音，不使用麦克风。\n再按一次快捷键，停止并复制。"
+        case .ready:
+            if paused { return "已停止采音，恢复普通复制粘贴。\n按 F8 或点下方按钮重新启用。" }
+            let name = String(source.prefix(15))
+            if mode.paired {
+                return name + " · " + mode.chord + "C 开始收听\n" + mode.chord + "V"
+                    + (mode.rewind ? " 停止并复制，再按一次粘贴。" : " 停止并粘贴到当前光标位置。")
+            }
+            return "收听" + name + "，不使用麦克风。\n再按一次快捷键，停止并复制。"
         case .starting: return "首次使用请允许录制系统音频。"
         case .live: return "等待系统播放人声…"
         case .ending: return "正在处理最后几个字…"
@@ -46,12 +59,12 @@ struct Display {
     }
     var action: String {
         switch stage {
-        case .ready: return "开始收听"
+        case .ready: return paused ? "恢复听字" : "开始收听"
         case .live: return isCheck ? "结束自检" : "停止并复制"
         case .copied: return "再次复制"
         case .manual: return "复制转写"
         case .empty, .error: return "重试"
-        case .starting: return "取消"
+        case .starting: return isCheck ? "结束自检" : "停止并复制"
         default: return "请稍候"
         }
     }
@@ -69,7 +82,8 @@ final class Card: NSView {
         didSet {
             needsDisplay = true
             if oldValue.stage != model.stage || oldValue.quiet != model.quiet
-                || oldValue.transcript != model.transcript
+                || oldValue.transcript != model.transcript || oldValue.mode != model.mode
+                || oldValue.paused != model.paused || oldValue.feedback != model.feedback
             {
                 updateButtons()
             }
@@ -78,12 +92,15 @@ final class Card: NSView {
     var onAction: (() -> Void)?
     var onClose: (() -> Void)?
     var onMenu: (() -> Void)?
+    var onPause: (() -> Void)?
+    let pauseButton = NSButton()
     var onRead: (() -> Void)?
     let actionButton = NSButton(), closeButton = NSButton(), menuButton = NSButton(), readButton = NSButton()
     init() {
         super.init(frame: NSRect(origin: .zero, size: Self.size))
         for (button, sel, label) in [
-            (readButton, #selector(readText), "查看完整转写"), (actionButton, #selector(action), "开始收听"),
+            (pauseButton, #selector(pauseAction), "暂停或恢复"), (readButton, #selector(readText), "查看完整转写"),
+            (actionButton, #selector(action), "开始收听"),
             (closeButton, #selector(closeCard), "关闭"), (menuButton, #selector(menuOpen), "更多选项"),
         ] {
             button.isBordered = false
@@ -101,6 +118,7 @@ final class Card: NSView {
         updateButtons()
     }
     required init?(coder: NSCoder) { fatalError() }
+    @objc func pauseAction() { onPause?() }
     @objc func readText() { onRead?() }
     @objc func action() { onAction?() }
     @objc func closeCard() { onClose?() }
@@ -115,6 +133,13 @@ final class Card: NSView {
         actionButton.toolTip = model.action
         actionButton.setAccessibilityLabel(model.action)
         actionButton.isEnabled = model.stage != .ending && model.stage != .loading
+        pauseButton.isHidden = !model.mode.paired || model.isCheck
+        pauseButton.frame = NSRect(x: 235, y: 5, width: 26, height: 30)
+        pauseButton.toolTip = model.paused ? "恢复听字" : "暂停并释放快捷键"
+        if model.mode.paired && !active && model.stage != .ending {
+            closeButton.toolTip = "退出听字"
+            closeButton.setAccessibilityLabel("退出听字")
+        }
         let w = bounds.width
         readButton.frame = NSRect(x: 12, y: 39, width: 294, height: 47)
         readButton.isHidden = !model.canRead
@@ -240,6 +265,13 @@ final class Card: NSView {
         label(
             m.status, live ? 36 : (copied ? 47 : 53), 13, 14, copied ? mint : (warning ? gold : accent),
             .semibold)
+        if !pauseButton.isHidden {
+            if m.paused {
+                label("▶", 241, 11, 13, dim)
+            } else {
+                for x: CGFloat in [243, 250] { fill(NSRect(x: x, y: 14, width: 3, height: 12), dim, 1.5) }
+            }
+        }
         controls(dim)
         if live && !m.isCheck {
             label(m.timer, 122, 11, 17, ink, .semibold, mono: true)
@@ -251,15 +283,21 @@ final class Card: NSView {
                 round(NSRect(x: x, y: 61 - h / 2, width: 2.8, height: h), tint)
             }
         } else {
-            if copied { label(m.latency, 181, 15, 11.5, dim, .regular, mono: true) }
+            if copied && m.feedback.isEmpty { label(m.latency, 176, 15, 11, dim, .regular, mono: true) }
             lines(NSRect(x: 16, y: 41, width: m.canRead ? 267 : 289, height: 42), 14.5, m.canRead ? ink : dim)
             if m.canRead { label("›", 294, 43, 21, accent) }
         }
-        if m.stage == .manual {
+        if m.paused {
+            label("F8  恢复", 16, 96, 12.5, dim)
+        } else if m.isCheck {
+            label("自检中", 16, 96, 12.5, dim)
+        } else if m.stage == .live && m.mode.paired && !m.isCheck {
+            label(m.shortcut + (m.mode.rewind ? " 停止   Esc 取消" : " 粘贴   Esc 取消"), 16, 96, 12.5, dim)
+        } else if m.stage == .manual {
             label("点正文查看全文", 16, 96, 12, dim)
         } else if !m.shortcut.isEmpty && m.stage != .loading && m.stage != .ending {
             label(m.shortcut, 16, 96, 12.5, dim, .medium)
-            let hint = live ? "停止" : (copied ? "再录一题" : (m.stage == .starting ? "取消" : "开始"))
+            let hint = live ? "停止" : (copied ? "再录一题" : (m.stage == .starting ? "连接中" : "开始"))
             label(hint, m.shortcut.count > 4 ? 92 : 72, 96, 12.5, dim)
         }
         actionLabel(actionButton.isEnabled ? accent : NSColor(0x66617C), NSColor(0x2B203F))

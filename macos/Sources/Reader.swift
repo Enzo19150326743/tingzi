@@ -9,7 +9,7 @@ final class Reader {
     private let copyButton = NSButton(title: "复制全文", target: nil, action: nil)
     var onCopy: (() -> Void)?
     init() {
-        panel.title = "听字 · 最近一次转写"
+        panel.title = "听字 · 转写全文"
         panel.minSize = NSSize(width: 320, height: 180)
         panel.hidesOnDeactivate = false
         panel.level = .floating

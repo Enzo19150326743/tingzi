@@ -27,9 +27,9 @@ final class SystemOutput {
         }
         try check(code, "读取播放设备")
     }
-    func start(_ onPCM: @escaping ([Float], Int32) -> Void) throws {
+    func start(source: Playback, _ onPCM: @escaping ([Float], Int32, Bool) -> Void) throws {
         do {
-            let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
+            let desc = try source.description()
             desc.name = "听字 · 系统声音"
             desc.isPrivate = true
             desc.muteBehavior = .unmuted
@@ -59,11 +59,20 @@ final class SystemOutput {
             if rate == 0 { rate = format.mSampleRate }
             guard rate >= 8000 && rate <= 384000 else { throw Failure("无法获取采样率，请检查系统输出设备") }
             let hz = Int32(rate.rounded())
-            let status = AudioDeviceCreateIOProcIDWithBlock(&proc, device, io) { _, input, _, _, _ in
+            var nextSample: Double?
+            let status = AudioDeviceCreateIOProcIDWithBlock(&proc, device, io) { _, input, stamp, _, _ in
                 let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
                 let mix = Self.mono(buffers)
                 if !mix.isEmpty {
-                    onPCM(mix, hz)
+                    let t = stamp.pointee
+                    var gap = false
+                    if t.mFlags.contains(.sampleTimeValid) {
+                        gap = nextSample.map { abs($0 - t.mSampleTime) > 1 } ?? false
+                        nextSample = t.mSampleTime + Double(mix.count)
+                    } else {
+                        nextSample = nil
+                    }
+                    onPCM(mix, hz, gap)
                 }
             }
             try check(status, "连接播放设备")

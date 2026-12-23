@@ -47,7 +47,8 @@ import Carbon
         card.onClose = { closes += 1 }
         card.onRead = { reads += 1 }
         for stage: Stage in [.loading, .ready, .starting, .live, .ending, .copied, .manual, .empty, .error] {
-            card.model = Display(stage: stage, elapsed: 67)
+            card.model = Display(stage: stage, elapsed: 67, mode: .doubleV)
+            card.model.shortcut = stage == .live ? "⌘V" : "⌘C"
             if stage == .live {
                 card.model.levels = (0..<56).map {
                     CGFloat(0.12 + 0.75 * abs(sin(Double($0) * 0.9) * cos(Double($0) * 0.17)))

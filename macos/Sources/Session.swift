@@ -4,11 +4,9 @@ import Foundation
 // The device, model and UI each run on a separate serial queue. The audio
 // callback only copies PCM into work items. Never wait on the recognizer there.
 final class Session {
-    let control = DispatchQueue(label: "local.tingzi.tap", qos: .userInitiated)
     private let worker: DispatchQueue
-    private let source = SystemOutput()
     private let utterance: Utterance
-    private var closing = false  // control queue
+    var interrupted = false  // audio lane, read after finish
     private var failure: Error?  // inference queue
     private var lastLevel: Double = 0  // I/O queue
     private var lastSignal: Double = 0
@@ -28,20 +26,7 @@ final class Session {
         utterance = Utterance(engine: asr)
         worker = queue
     }
-    func start() {
-        control.async { [self] in
-            guard !isCancelled else { return }
-            do {
-                try source.start { [weak self] pcm, hz in self?.consume(pcm, hz) }
-                let now = ProcessInfo.processInfo.systemUptime
-                DispatchQueue.main.async { [self] in onStart?(now) }
-            } catch {
-                closing = true
-                DispatchQueue.main.async { [self] in onError?(error.localizedDescription) }
-            }
-        }
-    }
-    private func consume(_ samples: [Float], _ hz: Int32) {
+    func consume(_ samples: [Float], _ hz: Int32) {
         let now = ProcessInfo.processInfo.systemUptime
         var peak: Float = 0
         for x in samples { peak = max(peak, abs(x)) }
@@ -56,33 +41,25 @@ final class Session {
             guard failure == nil && !isCancelled else { return }
             do { try utterance.push(samples, rate: Int(hz)) } catch {
                 failure = error
-                stop()
+                DispatchQueue.main.async { [self] in onError?(error.localizedDescription) }
             }
         }
     }
-    func stop(cancel: Bool = false) {
-        if cancel {
-            lock.lock()
-            cancelled = true
-            lock.unlock()
-        }
-        control.async { [self] in
-            guard !closing else { return }
-            closing = true
-            source.stop()
-            worker.async { [self] in
-                do {
-                    if let failure { throw failure }
-                    let text = isCancelled ? "" : try utterance.finish()
-                    let signal = utterance.hadSignal
-                    DispatchQueue.main.async { [self] in onDone?(text, signal, isCancelled) }
-                } catch {
-                    DispatchQueue.main.async { [self] in onError?(error.localizedDescription) }
-                }
-            }
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        lock.unlock()
+    }
+    func finish() {
+        worker.async { [self] in
+            guard failure == nil else { return }
+            do {
+                let text = isCancelled ? "" : try utterance.finish()
+                let signal = utterance.hadSignal
+                DispatchQueue.main.async { [self] in onDone?(text, signal, isCancelled) }
+            } catch { DispatchQueue.main.async { [self] in onError?(error.localizedDescription) } }
         }
     }
-
     #if TESTING
         func inject(_ pcm: [Float], rate: Int32) { consume(pcm, rate) }
     #endif

@@ -15,6 +15,9 @@ import AppKit
         _ = NSApplication.shared
         app = App()
         app.pasteboard = board
+        app.protect = true
+        app.mode = .doubleV
+        app.ready = true
         app.recognizer = try Recognizer(folder: URL(fileURLWithPath: CommandLine.arguments[1]))
         try app.recognizer!.warmup()
         app.injectedStart = { s in s.onStart?(now()) }
@@ -70,7 +73,7 @@ import AppKit
         }
     }
     static func verify() {
-        if app.session != nil {
+        if app.busy {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.003) { verify() }
             return
         }

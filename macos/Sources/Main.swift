@@ -1,4 +1,6 @@
+import AVFoundation
 import AppKit
+import Carbon
 
 final class Overlay: NSPanel {
     override var canBecomeKey: Bool { false }
@@ -23,30 +25,46 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let shortcut = GlobalShortcut()
     let bar = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
+    let reader = Reader()
+    let router = AudioRouter()
     let decoding = DispatchQueue(label: "local.tingzi.model", qos: .userInitiated)
+    let defaults = UserDefaults.standard
     var recognizer: Recognizer?
     var session: Session?
-    var last = ""
+    var recent = Recent()
+    var last: String { recent.last }
+    var selectedText = ""
+    var mode: Mode = .toggle
+    var source = Playback.system
+    var paused = false, protect = false, hideIdle = false, testing = false, ready = false
+    var preferred = 0
+    var generation = 0, number = 0, lastStop = 0
+    var pending = [Int: Delivery]()
     var elapsedTimer: Timer?
     var dismissWork: DispatchWorkItem?
-    var checkSound: NSSound?
-    var testing = false
-    var cancelRequested = false
-    var began: Double = 0
-    let reader = Reader()
+    var sound: AVAudioPlayer?
+    var began = 0.0, lastSignal = 0.0
     var pasteboard = NSPasteboard.general
     var before = 0
-    var stopped = 0.0
-    var lastSignal = 0.0
-    private var launchCheck = CommandLine.arguments.contains("--audio-check")
+    var focus: () -> Focus? = Focus.current
+    var send: (Focus) -> Bool = { $0.send() }
     var activity: NSObjectProtocol?
-    var pendingStop = false
-    var loadFailure = false
-    var bindingWarning = ""
+    var notice = ""
+    var queuedStart = false
+    var launchCheck = CommandLine.arguments.contains("--audio-check")
     var model: Display {
         get { card.model }
         set { card.model = newValue }
     }
+    var busy: Bool { session != nil || !pending.isEmpty }
+    var now: Double { ProcessInfo.processInfo.systemUptime }
+    #if TESTING
+        var injectedStart: ((Session) -> Void)?
+        var pretendKeys = true
+        var holdResults = false
+        var deferred = [Int: () -> Void]()
+    #endif
+
     func applicationDidFinishLaunching(_ note: Notification) {
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -58,50 +76,47 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.contentView = card
         panel.title = "听字"
-        position()
+        if !panel.setFrameUsingName("TingziOverlay") { position() }
+        panel.setFrameAutosaveName("TingziOverlay")
         menu.delegate = self
         menu.autoenablesItems = false
         bar.menu = menu
-        setBar(false)
         card.onRead = { [weak self] in self?.showLast() }
         reader.onCopy = { [weak self] in
-            self?.reader.reset()
-            self?.repeatCopy()
+            guard let self else { return }
+            self.reader.reset()
+            self.copyManual(self.selectedText)
         }
         card.onAction = { [weak self] in self?.button() }
-        card.onClose = { [weak self] in self?.dismiss() }
+        card.onClose = { [weak self] in self?.closeCard() }
+        card.onPause = { [weak self] in self?.pauseMode() }
         card.onMenu = { [weak self] in
             guard let self else { return }
             self.dismissWork?.cancel()
-            self.menu.popUp(positioning: nil, at: NSPoint(x: 218, y: 36), in: self.card)
+            self.menu.popUp(positioning: nil, at: NSPoint(x: 212, y: 32), in: self.card)
         }
-        shortcut.fired = { [weak self] in self?.toggle() }
-        let preferred = UserDefaults.standard.integer(forKey: "hotkey")
-        for k in [preferred, 0, 1, 2] where shortcut.selected == nil { shortcut.bind(k) }
-        if shortcut.selected == nil {
-            bindingWarning = "快捷键被占用，可点按钮，或从「…」重新选择快捷键。"
-        } else if shortcut.selected != preferred {
-            bindingWarning = "原快捷键被占用，已改用 \(shortcut.title)。再按停止并复制。"
-        }
-        NSWorkspace.shared.notificationCenter.addObserver(
+        shortcut.pressed = { [weak self] key in self?.handle(key) }
+        preferred = defaults.integer(forKey: "hotkey")
+        mode = Mode(rawValue: defaults.object(forKey: "mode12") as? Int ?? Mode.doubleV.rawValue) ?? .doubleV
+        protect = defaults.bool(forKey: "protect12")
+        hideIdle = defaults.bool(forKey: "hideIdle12")
+        paused = mode.paired && defaults.bool(forKey: "paused12")
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(
             self, selector: #selector(sleepNow), name: NSWorkspace.willSleepNotification, object: nil)
+        center.addObserver(
+            self, selector: #selector(terminated(_:)), name: NSWorkspace.didTerminateApplicationNotification,
+            object: nil)
         load()
     }
-    func setBar(_ active: Bool) {
-        let icon = NSImage(
-            systemSymbolName: active ? "stop.circle.fill" : "waveform",
-            accessibilityDescription: active ? "听字转写中" : "听字")
-        icon?.isTemplate = true
-        bar.button?.image = icon
-        bar.button?.toolTip = active ? "听字 · 正在转写系统声音" : "听字 · 系统音频转写"
-    }
+
     func position() {
-        let screen =
-            NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main
-        guard let area = screen?.visibleFrame else { return }
-        panel.setFrameOrigin(NSPoint(x: area.maxX - panel.frame.width - 28, y: area.minY + 40))
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+        if let area = screen?.visibleFrame {
+            panel.setFrameOrigin(NSPoint(x: area.maxX - panel.frame.width - 28, y: area.minY + 40))
+        }
     }
-    func show() {
+    @objc func showWindow() {
         dismissWork?.cancel()
         if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) { position() }
         #if !TESTING
@@ -109,21 +124,38 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         #endif
     }
     func present(_ stage: Stage, _ text: String = "", display: Bool = true) {
-        model = Display(stage: stage, transcript: text, shortcut: shortcut.title, isCheck: testing)
-        if display { show() }
+        let key =
+            mode.paired ? mode.chord + (stage == .live || stage == .starting ? "V" : "C") : shortcut.title
+        model = Display(
+            stage: stage, transcript: text, shortcut: key, isCheck: testing, mode: mode, paused: paused,
+            source: source.label)
+        let icon =
+            stage == .live
+            ? "stop.circle.fill"
+            : (paused ? "pause.circle" : (mode.rewind && ready ? "waveform.circle.fill" : "waveform"))
+        bar.button?.image = NSImage(systemSymbolName: icon, accessibilityDescription: "听字")
+        bar.button?.toolTip =
+            "听字 · "
+            + (paused
+                ? "已暂停"
+                : stage == .live ? "正在收听" : (mode.rewind && ready ? "回溯 5 秒 · " + source.label : "待机"))
+        if display { showWindow() } else { panel.orderOut(nil) }
     }
-    func later(_ seconds: Double) {
+    func idle(_ text: String = "", hide: Bool = false) {
+        let visible =
+            !text.isEmpty || paused || !(hide || (hideIdle && !mode.paired && shortcut.selected != nil))
+        present(.ready, text, display: visible)
+    }
+    func later(_ seconds: Double = 4) {
         dismissWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.session == nil else { return }
-            self.panel.orderOut(nil)
-            self.present(.ready, display: false)
+            guard let self, !self.busy else { return }
+            self.idle(hide: !self.mode.paired)
         }
         dismissWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
     func load() {
-        loadFailure = false
         present(.loading)
         let url = Bundle.main.resourceURL!.appendingPathComponent("Model")
         decoding.async { [weak self] in
@@ -133,136 +165,277 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
                     self.recognizer = engine
-                    self.present(.ready, self.bindingWarning, display: self.panel.isVisible)
-                    self.bindingWarning = ""
-                    if self.launchCheck || CommandLine.arguments.contains("--status") {
-                        print("听字就绪  \(self.shortcut.title)")
-                        fflush(stdout)
-                    }
                     if self.launchCheck {
                         self.launchCheck = false
                         self.begin(test: true)
+                    } else {
+                        self.configure()
+                        if self.queuedStart && self.mode.rewind && !self.paused {
+                            self.queuedStart = false
+                            self.begin()
+                        }
                     }
                 }
-            } catch {
-                DispatchQueue.main.async { [weak self] in
-                    self?.loadFailure = true
-                    self?.present(.error, error.localizedDescription)
-                }
-            }
+            } catch { DispatchQueue.main.async { [weak self] in self?.fail(error.localizedDescription) } }
         }
     }
-    @objc func sleepNow() { if session != nil { dismiss() } }
+    func bind(_ key: Key, index: Int = 0) -> Bool {
+        #if TESTING
+            if pretendKeys { return true }
+        #endif
+        return shortcut.register(key, mode: mode, index: index)
+    }
+    func configure(_ message: String = "") {
+        generation += 1
+        let token = generation
+        dismissWork?.cancel()
+        shortcut.reset()
+        router.close()
+        ready = false
+        notice = message
+        if mode.paired {
+            if !bind(.pause) { notice = "F8 已占用，可点右上方暂停或恢复。" }
+            if paused {
+                idle()
+                return
+            }
+            if !bind(.begin) {
+                mode = .toggle
+                shortcut.reset()
+                notice = "开始键已占用，已临时切回单键。"
+            }
+        }
+        if !mode.paired {
+            for i in [preferred, 0, 1, 2, 3] where shortcut.selected == nil {
+                if bind(.toggle, index: i) { break }
+            }
+            if !shortcut.bound(.toggle) {
+                notice = "快捷键已占用，请点按钮或换键。"
+            } else if preferred != shortcut.selected {
+                notice = "原快捷键被占用，本次使用 " + shortcut.title
+            }
+        }
+        if mode.rewind {
+            present(.loading, "正在连接" + source.label + "，准备最近 5 秒回溯。")
+            #if TESTING
+                if pretendKeys {
+                    connected(token, nil)
+                    return
+                }
+            #endif
+            router.standby(source) { [weak self] error in self?.connected(token, error) }
+        } else {
+            connected(token, nil)
+        }
+    }
+    func connected(_ token: Int, _ error: String?) {
+        guard token == generation else { return }
+        if let error {
+            fail(error)
+            return
+        }
+        ready = true
+        if session == nil && pending.isEmpty { idle(notice) }
+        if CommandLine.arguments.contains("--status") || CommandLine.arguments.contains("--audio-check") {
+            print("Ready mode=\(mode.rawValue) hotkey=\(model.shortcut)")
+            fflush(stdout)
+        }
+    }
+    func invalidateAll() {
+        generation += 1
+        number += 1
+        lastStop = 0
+        dismissWork?.cancel()
+        session?.cancel()
+        session = nil
+        for job in pending.values { job.session.cancel() }
+        pending.removeAll()
+        resetCurrent()
+        testing = false
+        ready = false
+        shortcut.reset()
+        router.close()
+    }
+    func fail(_ message: String) {
+        if CommandLine.arguments.contains("--audio-check") {
+            print("Audio error: " + message)
+            fflush(stdout)
+        }
+        queuedStart = false
+        invalidateAll()
+        present(.error, message)
+    }
+    @objc func terminated(_ n: Notification) {
+        guard let target = source.app,
+            let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+            app.processIdentifier == target.processIdentifier
+        else { return }
+        fail("所选应用已关闭，请在「…」重新选择播放来源。")
+    }
+    @objc func sleepNow() {
+        if mode.paired && !paused { pauseMode() } else if busy { dismiss() }
+    }
+    @objc func pauseMode() {
+        guard mode.paired, recognizer != nil else { return }
+        paused.toggle()
+        invalidateAll()
+        #if !TESTING
+            defaults.set(paused, forKey: "paused12")
+        #endif
+        configure()
+    }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        show()
+        showWindow()
         return true
     }
     func applicationWillTerminate(_ notification: Notification) {
-        elapsedTimer?.invalidate()
-        checkSound?.stop()
-        session?.stop(cancel: true)
-
+        invalidateAll()
         NSStatusBar.system.removeStatusItem(bar)
     }
-    @objc func toggle() {
-        switch model.stage {
-        case .loading: show()
-        case .ending: break
-        case .starting: dismiss()
-        case .live: stop()
-        default:
-            if loadFailure { load() } else { begin() }
+    func handle(_ key: Key) {
+        switch key {
+        case .toggle: toggle()
+        case .pause: pauseMode()
+        case .cancel: if session != nil { dismiss() }
+        case .begin:
+            if recognizer == nil && mode.rewind && !paused && !launchCheck {
+                queuedStart = true
+                return
+            }
+            if mode.paired && !paused && !testing && session == nil
+                && (ready || (mode.rewind && model.stage == .loading))
+            {
+                begin()
+            }
+        case .paste:
+            guard mode.paired && !paused && !testing else { return }
+            if session != nil {
+                stop(paste: !mode.rewind)
+            } else if let job = pending[number], mode.rewind, !job.requested {
+                job.request(focus)
+                model.transcript = "已记住粘贴请求，请保持输入框焦点。"
+            }
         }
     }
-    @objc func button() {
-        if model.canRead { repeatCopy() } else { toggle() }
+    @objc func toggle() {
+        if paused {
+            pauseMode()
+            return
+        }
+        switch model.stage {
+        case .loading: showWindow()
+        case .ending: if mode.rewind && !testing { begin() }
+        case .starting: stop()
+        case .live: stop()
+        case .error: if recognizer == nil { load() } else { configure() }
+        default: begin()
+        }
+    }
+    @objc func button() { if model.canRead { repeatCopy() } else { toggle() } }
+    func closeCard() {
+        if busy {
+            dismiss()
+        } else if mode.paired {
+            quit()
+        } else {
+            dismissWork?.cancel()
+            panel.orderOut(nil)
+        }
     }
     @objc func dismiss() {
         dismissWork?.cancel()
-        panel.orderOut(nil)
+        let test = testing
         if let s = session {
-            cancelRequested = true
-            checkSound?.stop()
-            s.stop(cancel: true)
-            elapsedTimer?.invalidate()
-        } else if model.stage != .loading && !loadFailure {
-            present(.ready, display: false)
+            session = nil
+            router.end(s, cancel: true)
+        } else if let job = pending.removeValue(forKey: number) {
+            job.session.cancel()
+            lastStop = 0
         }
+        number += 1
+        resetCurrent()
+        testing = false
+        shortcut.release(.paste)
+        if test { configure() } else { idle(hide: !mode.paired) }
     }
     func begin(test: Bool = false) {
-        guard let recognizer, session == nil else { return }
-        dismissWork?.cancel()
+        guard let recognizer, session == nil, !paused, !testing, pending.isEmpty || (mode.rewind && !test)
+        else { return }
+        if test {
+            guard let url = Bundle.main.url(forResource: "sample", withExtension: "wav"),
+                let player = try? AVAudioPlayer(contentsOf: url)
+            else {
+                idle("示例题无法播放。")
+                return
+            }
+            player.volume = 0.16
+            guard player.prepareToPlay() else {
+                idle("播放设备未就绪，请检查后重试。")
+                return
+            }
+            sound = player
+            shortcut.release(.paste)
+        } else if mode.paired && !bind(.paste) {
+            idle("粘贴键被占用，未开始收听。请切换快捷键。")
+            return
+        }
+        number += 1
+        let id = number
+        if mode.paired && !test { _ = bind(.cancel) }
         reader.reset()
+        selectedText = ""
         before = pasteboard.changeCount
-        stopped = 0
         lastSignal = 0
         testing = test
-        pendingStop = false
-        cancelRequested = false
-        present(.starting, test ? "允许系统录音后，将播放示例题。自检不会更改剪贴板。" : "")
-        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "听字系统音频转写")
+        present(.starting, test ? "将只收听自检示例，剪贴板不变。" : "")
+        activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "听字系统音频转写")
         let s = Session(recognizer, decoding)
         session = s
-        s.onStart = { [weak self] start in
-            guard let self, !self.cancelRequested else { return }
+        s.onStart = { [weak self, weak s] start in
+            guard let self, let s, self.session === s else { return }
             self.began = start
-            if test {
-                print("Self-check started")
-                fflush(stdout)
-            }
-
-            self.setBar(true)
-            self.present(.live, test ? "自检将播放示例题，剪贴板不会更改。" : "")
+            self.present(.live, test ? "自检将播放示例题，剪贴板不变。" : "")
             let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.tick() }
             self.elapsedTimer = timer
             RunLoop.main.add(timer, forMode: .common)
-            if test { self.playCheck() }
+            if test {
+                print("Self-check running")
+                fflush(stdout)
+                self.playCheck(s)
+            }
         }
-        s.onLevel = { [weak self] level, stamp in
-            guard let self, self.model.stage == .live else { return }
+        s.onLevel = { [weak self, weak s] level, stamp in
+            guard let self, let s, self.session === s, self.model.stage == .live else { return }
             self.lastSignal = stamp
-            var levels = self.model.levels
-            levels.removeFirst()
-            levels.append(level)
-            self.model.levels = levels
+            var bars = self.model.levels
+            bars.removeFirst()
+            bars.append(level)
+            self.model.levels = bars
         }
         s.onDone = { [weak self] text, signal, cancelled in
-            guard let self else { return }
-            let cancel = self.cancelRequested || cancelled
-            self.resetSession()
-            if cancel {
-                self.present(.ready, display: false)
-                return
+            guard let self, !cancelled else { return }
+            let finish = { [weak self] in
+                self?.deliver(id, text, signal: signal, test: test)
+                return ()
             }
-            if test {
-                let matched = ["简单", "自我", "介绍"].filter { text.contains($0) }.count
-                print("Self-check: signal=\(signal) matches=\(matched)")
-                fflush(stdout)
-                if matched >= 2 {
-                    self.present(.ready, "自检通过，系统声音转写正常。剪贴板未改动。")
-                } else {
-                    self.present(.ready, "未确认示例题。请检查「…」里的录音权限后重新自检。")
+            #if TESTING
+                if self.holdResults {
+                    self.deferred[id] = finish
+                    return
                 }
-
-            } else if text.isEmpty {
-                self.present(.empty, signal ? "有声音，但没听清人声。剪贴板未更改。" : "")
-                self.later(6)
-            } else {
-                self.last = text
-                self.copyResult(automatic: true)
-            }
+            #endif
+            finish()
         }
         s.onError = { [weak self] message in
             guard let self else { return }
-            self.resetSession()
-            if test {
-                print("Self-check failed to start or decode")
-                fflush(stdout)
-            }
-            if self.cancelRequested {
-                self.present(.ready, display: false)
+            if self.number == id {
+                if test {
+                    print("Self-check failed: " + message)
+                    fflush(stdout)
+                }
+                self.fail(message)
             } else {
-                self.present(.error, message)
+                self.pending.removeValue(forKey: id)
             }
         }
         #if TESTING
@@ -271,140 +444,49 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return
             }
         #endif
-        s.start()
+        router.begin(
+            s, target: test ? Playback(app: NSRunningApplication.current) : source,
+            useReplay: mode.rewind && !test)
     }
-    #if TESTING
-        var injectedStart: ((Session) -> Void)?
-    #endif
+    func playCheck(_ s: Session) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self, weak s] in
+            guard let self, let s, self.session === s else { return }
+            if self.sound?.play() != true {
+                self.dismiss()
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.05) { [weak self, weak s] in
+                if let self, let s, self.session === s { self.stop() }
+            }
+        }
+    }
     func tick() {
         guard model.stage == .live, !testing else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        let seconds = max(0, Int(now - began))
         let quiet = now - max(began, lastSignal) > 1.5
         if model.quiet != quiet { model.quiet = quiet }
         if quiet && model.levels.contains(where: { $0 != 0 }) {
             model.levels = Array(repeating: 0, count: 56)
         }
-        if model.elapsed != seconds { model.elapsed = seconds }
+        model.elapsed = max(0, Int(now - began))
     }
-    func stop() {
-        guard session != nil, !pendingStop else { return }
-        stopped = ProcessInfo.processInfo.systemUptime
-        pendingStop = true
-        session?.stop()
-        model.stage = .ending
-        elapsedTimer?.invalidate()
-        checkSound?.stop()
-    }
-    func resetSession() {
+    func resetCurrent() {
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
         activity = nil
-        checkSound?.stop()
-        checkSound = nil
-        session = nil
         elapsedTimer?.invalidate()
         elapsedTimer = nil
-        testing = false
-        setBar(false)
+        shortcut.release(.cancel)
+        sound?.stop()
+        sound = nil
     }
-    @objc func repeatCopy() { copyResult(automatic: false) }
-    func copyResult(automatic: Bool) {
-        guard !last.isEmpty, session == nil else { return }
-        let state = Clipboard.copy(last, ifUnchanged: automatic ? before : nil, to: pasteboard)
-        switch state {
-        case .copied:
-            let ms = max(1, Int(((ProcessInfo.processInfo.systemUptime - stopped) * 1000).rounded()))
-            present(.copied, last)
-            if automatic && stopped > 0 { model.latency = "\(ms) ms" }
-            later(4)
-        case .changed, .unavailable:
-            present(.manual, last)
-        }
-    }
-    @objc func showLast() {
-        if !last.isEmpty && session == nil {
-            dismissWork?.cancel()
-            panel.orderOut(nil)
-            reader.show(last)
-        }
-    }
-    @objc func clearLast() {
-        reader.reset()
-        last = ""
-        present(.ready)
-    }
-    @objc func testAudio() { begin(test: true) }
-    func playCheck() {
-        guard let original = session else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { [weak self, weak original] in
-            guard let self, let original, self.session === original, self.testing, self.model.stage == .live
-            else { return }
-            self.model.transcript = "正在播放示例题并核对识别结果…"
-            if let url = Bundle.main.url(forResource: "sample", withExtension: "wav"),
-                let sound = NSSound(contentsOf: url, byReference: false)
-            {
-                self.checkSound = sound
-                sound.volume = 0.23
-                sound.play()
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4.1) { [weak self, weak original] in
-                guard let self, let original, self.session === original else { return }
-                self.stop()
-            }
-        }
-    }
-    @objc func showWindow() { show() }
-    @objc func permissions() {
-        if let url = URL(
-            string:
-                "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AudioCapture")
-        {
-            NSWorkspace.shared.open(url)
-        }
-    }
-    @objc func changeKey(_ sender: NSMenuItem) {
-        if shortcut.bind(sender.tag) {
-            UserDefaults.standard.set(sender.tag, forKey: "hotkey")
-            present(.ready)
-        } else {
-            present(.ready, "这个快捷键已被占用，请在「…」中换一个。")
-        }
-    }
-    @objc func quit() { NSApp.terminate(nil) }
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        func add(_ title: String, _ sel: Selector?, _ enabled: Bool = true) -> NSMenuItem {
-            let item = NSMenuItem(title: title, action: sel, keyEquivalent: "")
-            item.target = self
-            item.isEnabled = enabled
-            menu.addItem(item)
-            return item
-        }
-        let idle = session == nil && recognizer != nil
-        _ = add("听字  ·  仅系统声音  ·  本地转写", nil, false)
-        _ = add("显示小窗", #selector(showWindow))
-        let desc = testing ? "结束自检" : (idle ? "开始收听" : model.action)
-        _ = add(
-            desc + "    " + shortcut.title, #selector(toggle),
-            idle || model.stage == .live || model.stage == .starting)
-        if session != nil { _ = add("取消本次，不复制", #selector(dismiss)) }
-        menu.addItem(.separator())
-        _ = add("查看完整转写", #selector(showLast), idle && !last.isEmpty)
-        _ = add("复制上一条", #selector(repeatCopy), idle && !last.isEmpty)
-        _ = add("忘记上一条", #selector(clearLast), idle && !last.isEmpty)
-        menu.addItem(.separator())
-        let shortcuts = NSMenu()
-        for (i, pair) in GlobalShortcut.choices.enumerated() {
-            let choice = NSMenuItem(title: pair.0, action: #selector(changeKey(_:)), keyEquivalent: "")
-            choice.tag = i
-            choice.target = self
-            choice.state = shortcut.selected == i ? .on : .off
-            shortcuts.addItem(choice)
-        }
-        add("快捷键", nil, idle).submenu = shortcuts
-        _ = add("自检 · 播放并识别示例题", #selector(testAudio), idle)
-        _ = add("检查系统录音权限…", #selector(permissions))
-        menu.addItem(.separator())
-        _ = add("退出听字", #selector(quit))
+    func stop(paste: Bool = false) {
+        guard let s = session else { return }
+        let job = Delivery(number, s, before, now)
+        lastStop = number
+        pending[number] = job
+        session = nil
+        router.end(s)
+        resetCurrent()
+        if paste { job.request(focus) }
+        present(.ending, paste ? "转写完成后将尝试粘贴到当前输入框。" : "")
     }
 }
