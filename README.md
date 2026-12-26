@@ -4,6 +4,10 @@
 
 ## 下载与启动
 
+**[下载最新正式版](https://github.com/Enzo19150326743/tingzi/releases/latest)** · [全部历史版本](https://github.com/Enzo19150326743/tingzi/releases)
+
+打开最新发布页，Windows 选文件名以 `win-x64.zip` 结尾的附件，Apple 芯片 Mac 选 `macos-arm64.zip`。下表保留 1.3.0 的固定下载地址。
+
 | 系统 | 下载 | 开始 / 停止 | 粘贴 |
 | --- | --- | --- | --- |
 | Windows 11 x64 | [Windows 1.3.0 便携版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/v1.3.0/tingzi-1.3.0-win-x64.zip) | **Ctrl+C** 开始，**Ctrl+V** 停止并复制 | 再按 **Ctrl+V** |
@@ -50,6 +54,10 @@
 
 ## 开发与测试
 
+[![双端测试](https://github.com/Enzo19150326743/tingzi/actions/workflows/desktop.yml/badge.svg?branch=main)](https://github.com/Enzo19150326743/tingzi/actions/workflows/desktop.yml)
+
+提交到 `main` 或发起 PR 时，GitHub Actions 会在 Windows x64 和 Apple 芯片 Mac 上分别编译、运行原生测试、打包并解压检查。维护者可在 [Actions](https://github.com/Enzo19150326743/tingzi/actions/workflows/desktop.yml) 上输入版本号，一次完成双端发布。默认只验包，详见[发布指南](docs/发布指南.md)。
+
 ### Windows 11 x64
 
 使用 .NET Framework 4.8 和 PowerShell。首次构建时将 Windows 便携包解压到项目根目录的 `app`，确认存在 `app\model\tokens.txt`。也可在干净的源码目录中运行以下命令。
@@ -79,6 +87,6 @@ open .build/macos/听字.app
 | [macos/](macos/) | Mac 原生应用、构建脚本和[分段识别实测](macos/BENCHMARK.md) |
 | [src/](src/) | Windows WPF 应用、项目文件和编译脚本 |
 | [tests/](tests/) | Windows 回归检查、集成测试、模型横测和两端共用的固定样本 |
-| [tools/](tools/) | Windows 打包、界面渲染和原生接口生成工具 |
+| [tools/](tools/) | 双端构建、验包和发布，Windows 界面渲染及原生接口生成 |
 | [docs/](docs/) | [Windows 开发指南](docs/开发指南.md)、[中文短句横测](docs/中文短句转写横测.html)和[第三方许可](docs/licenses/) |
 | `app/` | 本地 Windows 程序、运行库和模型，由便携包提供 |

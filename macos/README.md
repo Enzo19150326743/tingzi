@@ -1,6 +1,6 @@
-# 听字 · Mac 1.3.0
+# 听字 · Mac
 
-[下载 Apple 芯片版](https://github.com/Enzo19150326743/tingzi/releases/download/v1.3.0/tingzi-1.3.0-macos-arm64.zip) · [发布说明与校验值](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.3.0)
+[下载最新版 · 选择 macos-arm64.zip](https://github.com/Enzo19150326743/tingzi/releases/latest) · [1.3.0 固定下载](https://github.com/Enzo19150326743/tingzi/releases/download/v1.3.0/tingzi-1.3.0-macos-arm64.zip) · [1.3.0 发布说明与校验值](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.3.0)
 
 支持 macOS 14.2 及以上的 Apple 芯片 Mac。采用 Swift、AppKit、Core Audio 和一套本地 X-ASR 整句模型。无须安装 Python 或额外声卡驱动。
 
