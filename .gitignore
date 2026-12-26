@@ -49,3 +49,7 @@ preferences.json*
 !/tests/samples/rag_math.wav
 !/tests/samples/rag_medical.wav
 !/tests/samples/rag_physics.wav
+
+# CI packaging and release previews
+/packages/
+/dist/
