@@ -79,7 +79,8 @@ extension App {
             return child
         }
         let idle = !busy && recognizer != nil
-        item("听字 1.2  ·  " + source.label, nil, false)
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        item((version.map { "听字 " + $0 } ?? "听字") + "  ·  " + source.label, nil, false)
         item("显示小窗", #selector(showWindow))
         if mode.paired {
             item(

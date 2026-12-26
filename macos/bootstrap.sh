@@ -19,7 +19,7 @@ fetch() {
 tag=v2.0.4
 fetch "https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/$tag/sherpa-onnx/c-api/c-api.h" "$DEPS/c-api.h" 584fab7e0a2e5efc2655fcf181f5949bf2fb506fbec0994c042cdf57b3ed277b
 fetch "https://github.com/k2-fsa/sherpa-onnx/releases/download/$tag/sherpa-onnx-$tag-osx-arm64-shared-no-tts-lib.tar.bz2" "$DEPS/sherpa.tar.bz2" 2862e2cbd00c5a94e1a939b48f56b9d15f3a7361535e63deb92937d1928539b5
-fetch "https://raw.githubusercontent.com/Gilgamesh-J/X-ASR/838297cd47fed858e6cf72eaf5a52f948a3edd73/LICENSE" "$DEPS/LICENSE-X-ASR.txt" c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+check c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4 docs/licenses/LICENSE-X-ASR.txt
 if [[ ! -f "$DEPS/lib/libsherpa-onnx-c-api.dylib" || ! -f "$DEPS/lib/libonnxruntime.dylib" ]]; then
   tar -xjf "$DEPS/sherpa.tar.bz2" --strip-components 1 -C "$DEPS"
 fi

@@ -11,6 +11,7 @@ $files=@(
  'app\model\joiner-epoch-99-avg-1.int8.onnx',
  'docs\licenses\LICENSE-onnxruntime.txt',
  'docs\licenses\LICENSE-sherpa-onnx.txt',
+ 'docs\licenses\LICENSE-X-ASR.txt',
  'docs\使用说明.txt',
  'docs\界面预览.png'
 )

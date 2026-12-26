@@ -5,7 +5,7 @@ app="$BUILD/听字.app"
 mkdir -p "$app/Contents/"{MacOS,Frameworks,Resources/Model,Resources/Licenses}
 cp macos/Info.plist "$app/Contents/"
 cp "$MODEL/"{encoder-epoch-99-avg-1.int8.onnx,decoder-epoch-99-avg-1.onnx,joiner-epoch-99-avg-1.int8.onnx,tokens.txt} "$app/Contents/Resources/Model/"
-cp docs/licenses/*.txt "$DEPS/LICENSE-X-ASR.txt" "$app/Contents/Resources/Licenses/"
+cp docs/licenses/*.txt "$app/Contents/Resources/Licenses/"
 cp tests/samples/q0.wav "$app/Contents/Resources/sample.wav"
 cp "$DEPS/lib/"{libonnxruntime,libsherpa-onnx-c-api}.dylib "$app/Contents/Frameworks/"
 for lib in "$app/Contents/Frameworks/"*.dylib; do codesign -f -s - "$lib"; done

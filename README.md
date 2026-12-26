@@ -6,14 +6,14 @@
 
 | 系统 | 下载 | 开始 / 停止 | 粘贴 |
 | --- | --- | --- | --- |
-| Windows 11 x64 | [Windows 1.2.0 便携版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/v1.2.0/tingzi-1.2.0-win-x64.zip) | **Ctrl+C** 开始，**Ctrl+V** 停止并复制 | 再按 **Ctrl+V** |
-| macOS 14.2 及以上，Apple 芯片 | [Mac 1.2.0 版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/macos-v1.2.0/tingzi-1.2.0-macos-arm64.zip) | **⌘C** 开始，**⌘V** 停止并复制 | 再按 **⌘V** |
+| Windows 11 x64 | [Windows 1.3.0 便携版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/v1.3.0/tingzi-1.3.0-win-x64.zip) | **Ctrl+C** 开始，**Ctrl+V** 停止并复制 | 再按 **Ctrl+V** |
+| macOS 14.2 及以上，Apple 芯片 | [Mac 1.3.0 版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/v1.3.0/tingzi-1.3.0-macos-arm64.zip) | **⌘C** 开始，**⌘V** 停止并复制 | 再按 **⌘V** |
 
-直接下载上表中的 ZIP，无需登录 GitHub。两个安装包都带有 X-ASR 整句模型和运行库。解压后可离线使用，无需 Python 或 CUDA。[Windows 1.2.0](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.2.0) 和 [Mac 1.2.0](https://github.com/Enzo19150326743/tingzi/releases/tag/macos-v1.2.0) 的发布页分别提供校验值。GitHub 自动生成的 Source code 压缩包不含模型。
+直接下载上表中的 ZIP，无需登录 GitHub。两个安装包都带有 X-ASR 整句模型和运行库。解压后可离线使用，无需 Python 或 CUDA。[1.3.0 发布页](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.3.0) 提供两个安装包的 SHA-256 校验值。GitHub 自动生成的 Source code 压缩包不含模型。
 
 ### Windows
 
-请退出旧版，把 `tingzi-1.2.0-win-x64.zip` 解压到新目录，打开 `听字.exe`。新包预设两次 Ctrl+V 模式。要沿用旧版快捷键和窗口位置，可用原来的 `preferences.json` 覆盖新版配置。
+请退出旧版，把 `tingzi-1.3.0-win-x64.zip` 解压到新目录，打开 `听字.exe`。新包预设两次 Ctrl+V 模式。要沿用旧版快捷键和窗口位置，可用原来的 `preferences.json` 覆盖新版配置。
 
 1. **Ctrl+C** 开始收听，自动补入待机期间最近最多 5 秒的电脑声音。回溯不越过上一次结束或取消的位置。
 2. **第一次 Ctrl+V** 停止并复制。可以立即切换输入框，也可以直接按 Ctrl+C 开始下一题。
@@ -25,7 +25,7 @@
 
 ### Mac
 
-退出旧版，解压 `tingzi-1.2.0-macos-arm64.zip`，将 `听字.app` 放入「应用程序」后打开，允许录制系统音频。Mac 版使用本机临时签名，未经 Apple 公证。
+退出旧版，解压 `tingzi-1.3.0-macos-arm64.zip`，将 `听字.app` 放入「应用程序」后打开，允许录制系统音频。Mac 版使用本机临时签名，未经 Apple 公证。
 
 1. 看到「听字 · 回溯 5 秒」后按 **⌘C** 开始，自动补入最近最多五秒的播放声。再次按 ⌘C 不打断本题。
 2. 按 **⌘V** 停止并复制。选好目标输入框后再按 **⌘V** 粘贴。若转写还没完成，可提前按第二次，保持焦点不变。提前粘贴需要在「… → 自动粘贴 · 辅助功能权限」里授权。未授权时请等「已复制」出现后再按 ⌘V。
@@ -43,20 +43,20 @@
 - 两端都在本机识别，不开麦克风，不保存录音文件。Windows 在内存中保留最近三条文字，Mac 也只保留最近三条。系统剪贴板由操作系统管理。
 - 同时播放的其他人声也可能被转写。转写他人声音前，请确认已获许可。
 
-## 开发与测试
-
-**源码版新增，尚未包含在上述 1.2.0 安装包中**
+## 1.3.0 新增操作
 
 - 提前按下粘贴键后，在「等待粘贴」小窗点「改为只复制」，本次转写继续，自动粘贴取消。转写期间再按粘贴键也不会重新排队。等到「已复制」再手动粘贴。若启用了剪贴板保护，仍会保留中途复制的内容。
 - 取消正在收听的追问后，迟到的上一题结果只进「最近三条」，不会再改动剪贴板或发出粘贴。已完成的复制和粘贴不会被撤销。
+
+## 开发与测试
 
 ### Windows 11 x64
 
 使用 .NET Framework 4.8 和 PowerShell。首次构建时将 Windows 便携包解压到项目根目录的 `app`，确认存在 `app\model\tokens.txt`。也可在干净的源码目录中运行以下命令。
 
 ```powershell
-curl.exe -fL https://github.com/Enzo19150326743/tingzi/releases/download/v1.2.0/tingzi-1.2.0-win-x64.zip -o tingzi-1.2.0-win-x64.zip
-Expand-Archive -LiteralPath .\tingzi-1.2.0-win-x64.zip -DestinationPath .\app
+curl.exe -fL https://github.com/Enzo19150326743/tingzi/releases/download/v1.3.0/tingzi-1.3.0-win-x64.zip -o tingzi-1.3.0-win-x64.zip
+Expand-Archive -LiteralPath .\tingzi-1.3.0-win-x64.zip -DestinationPath .\app
 .\src\Build.ps1
 .\tests\Run.ps1
 .\app\听字.exe

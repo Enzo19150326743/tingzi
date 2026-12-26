@@ -1,6 +1,6 @@
-# 听字 · Mac 1.2.0
+# 听字 · Mac 1.3.0
 
-[下载 Apple 芯片版](https://github.com/Enzo19150326743/tingzi/releases/download/macos-v1.2.0/tingzi-1.2.0-macos-arm64.zip) · [发布说明与校验值](https://github.com/Enzo19150326743/tingzi/releases/tag/macos-v1.2.0)
+[下载 Apple 芯片版](https://github.com/Enzo19150326743/tingzi/releases/download/v1.3.0/tingzi-1.3.0-macos-arm64.zip) · [发布说明与校验值](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.3.0)
 
 支持 macOS 14.2 及以上的 Apple 芯片 Mac。采用 Swift、AppKit、Core Audio 和一套本地 X-ASR 整句模型。无须安装 Python 或额外声卡驱动。
 
@@ -15,7 +15,8 @@
 | ⌘C | 开始收听，补入最近最多 5 秒。重复按不会重新开始 |
 | 第一次 ⌘V | 停止并复制全文，可以切换窗口。点「停止并复制」也只复制 |
 | 第二次 ⌘V | 选好输入框再粘贴。转写过程中提前按只记一次请求，文字出现前请不要移动光标 |
-| 转写过程中按 ⌘C | 开始下一题。此后 ⌘V 结束新题。新题已结束时，晚到的旧题只进历史 |
+| 等待粘贴时点「改为只复制」 | 保留本次转写，撤回尚未发出的自动粘贴。等显示「已复制」后再手动粘贴 |
+| 转写过程中按 ⌘C | 开始下一题。此后 ⌘V 结束新题。新题结束或取消后，晚到的旧题只进历史 |
 | Esc 或收听时点 × | 取消本题，重新累计回溯，不跨过取消位置 |
 | F8 或小窗暂停键 | 清空回溯，停止采音，撤销未完成的转写与粘贴请求，恢复系统复制粘贴。再次按下恢复听字 |
 | 点结果正文 | 在独立窗口选取、滚动或复制全文。小窗数字是收到停止指令到写入剪贴板的毫秒数 |
