@@ -39,6 +39,7 @@ extension App {
             pending.removeValue(forKey: id)
             guardPaste(id)
             present(.manual, text)
+            if state == .unavailable { model.feedback = "复制失败 · 请重试" }
             return
         }
         // Do not unbind while the first V is physically held. A second press
@@ -73,7 +74,7 @@ extension App {
         present(.copied, text)
         model.latency = "\(ms) ms"
         if job.session.interrupted { model.feedback = "已复制 · 音频有中断" }
-        if job.requested {
+        if job.paste == .requested {
             let sent = !held && safePaste(job.target, seq)
             model.feedback = sent ? "已发出粘贴" : "已复制 · 请手动粘贴"
         }
@@ -106,6 +107,7 @@ extension App {
             }
         } else {
             present(.manual, text)
+            model.feedback = "复制失败 · 请重试"
         }
     }
     @objc func repeatCopy() { copyManual(last) }
@@ -119,6 +121,9 @@ extension App {
     @objc func showLast() { read(last) }
     @objc func clearLast() {
         guard !busy else { return }
+        // Clearing must also discard any superseded result still in flight.
+        for job in pending.values { job.session.cancel() }
+        pending.removeAll()
         recent = Recent()
         selectedText = ""
         reader.reset()

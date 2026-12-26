@@ -9,7 +9,7 @@
 | Windows 11 x64 | [Windows 1.2.0 便携版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/v1.2.0/tingzi-1.2.0-win-x64.zip) | **Ctrl+C** 开始，**Ctrl+V** 停止并复制 | 再按 **Ctrl+V** |
 | macOS 14.2 及以上，Apple 芯片 | [Mac 1.2.0 版 ZIP](https://github.com/Enzo19150326743/tingzi/releases/download/macos-v1.2.0/tingzi-1.2.0-macos-arm64.zip) | **⌘C** 开始，**⌘V** 停止并复制 | 再按 **⌘V** |
 
-两个安装包都带有 X-ASR 整句模型和运行库。解压即可使用，无需联网、Python 或 CUDA。[Windows 1.2.0](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.2.0) 和 [Mac 1.2.0](https://github.com/Enzo19150326743/tingzi/releases/tag/macos-v1.2.0) 的发布页分别提供校验值。请登录有仓库访问权限的 GitHub 账号，选择对应系统的附件。GitHub 自动生成的 Source code 压缩包不含模型。
+直接下载上表中的 ZIP，无需登录 GitHub。两个安装包都带有 X-ASR 整句模型和运行库。解压后可离线使用，无需 Python 或 CUDA。[Windows 1.2.0](https://github.com/Enzo19150326743/tingzi/releases/tag/v1.2.0) 和 [Mac 1.2.0](https://github.com/Enzo19150326743/tingzi/releases/tag/macos-v1.2.0) 的发布页分别提供校验值。GitHub 自动生成的 Source code 压缩包不含模型。
 
 ### Windows
 
@@ -45,12 +45,17 @@
 
 ## 开发与测试
 
+**源码版新增，尚未包含在上述 1.2.0 安装包中**
+
+- 提前按下粘贴键后，在「等待粘贴」小窗点「改为只复制」，本次转写继续，自动粘贴取消。转写期间再按粘贴键也不会重新排队。等到「已复制」再手动粘贴。若启用了剪贴板保护，仍会保留中途复制的内容。
+- 取消正在收听的追问后，迟到的上一题结果只进「最近三条」，不会再改动剪贴板或发出粘贴。已完成的复制和粘贴不会被撤销。
+
 ### Windows 11 x64
 
-使用 .NET Framework 4.8 和 PowerShell。首次构建时将 Windows 便携包解压到项目根目录的 `app`，确认存在 `app\model\tokens.txt`。已登录 GitHub CLI 时可运行以下命令。
+使用 .NET Framework 4.8 和 PowerShell。首次构建时将 Windows 便携包解压到项目根目录的 `app`，确认存在 `app\model\tokens.txt`。也可在干净的源码目录中运行以下命令。
 
 ```powershell
-gh release download v1.2.0 --repo Enzo19150326743/tingzi --pattern 'tingzi-1.2.0-win-x64.zip'
+curl.exe -fL https://github.com/Enzo19150326743/tingzi/releases/download/v1.2.0/tingzi-1.2.0-win-x64.zip -o tingzi-1.2.0-win-x64.zip
 Expand-Archive -LiteralPath .\tingzi-1.2.0-win-x64.zip -DestinationPath .\app
 .\src\Build.ps1
 .\tests\Run.ps1
@@ -59,7 +64,7 @@ Expand-Archive -LiteralPath .\tingzi-1.2.0-win-x64.zip -DestinationPath .\app
 
 ### macOS · Apple 芯片
 
-在 `main` 分支的仓库根目录构建。需要 Xcode Command Line Tools。首次构建需要联网并登录 GitHub CLI，已有 `app/model` 时可直接复用模型。
+在仓库根目录构建。需要 Xcode Command Line Tools。首次构建会联网下载并校验依赖，无需 GitHub CLI。已有 `app/model` 时可直接复用模型。
 
 ```bash
 bash macos/build.sh

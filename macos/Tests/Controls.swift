@@ -72,6 +72,26 @@ import Carbon
                 to: URL(fileURLWithPath: ".build/macos/\(stage).png"))
         }
         precondition(actions == 7 && closes == 9 && menus == 9 && reads == 2)
+        for (name, display) in [
+            ("queued", Display(stage: .ending, mode: .doubleV, paste: .requested)),
+            ("copy-only", Display(stage: .ending, mode: .doubleV, paste: .copyOnly)),
+            ("paused", Display(stage: .ready, mode: .doubleV, paused: true, pauseKey: false)),
+            ("no-esc", Display(stage: .live, shortcut: "⌘V", mode: .doubleV, cancelKey: false)),
+        ] {
+            card.model = display
+            precondition(card.actionButton.isEnabled == (name != "copy-only"))
+            if name == "queued" {
+                precondition(card.actionButton.accessibilityLabel() == "改为只复制")
+                card.actionButton.performClick(nil)
+                precondition(actions == 8)
+            }
+            if name == "paused" { precondition(!card.model.body.contains("F8")) }
+            precondition(card.pauseButton.accessibilityLabel() == card.pauseButton.toolTip)
+            let rep = card.bitmapImageRepForCachingDisplay(in: card.bounds)!
+            card.cacheDisplay(in: card.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])!.write(
+                to: URL(fileURLWithPath: ".build/macos/\(name).png"))
+        }
         print("Controls PASS")
     }
 }

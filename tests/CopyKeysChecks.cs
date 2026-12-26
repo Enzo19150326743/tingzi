@@ -9,6 +9,7 @@ static class CopyKeysChecks {
     Console.WriteLine("PASS "+title);
   }
   internal static void Test(){
+    Check(Options.Preview("课📘件",2)=="课📘…"&&Options.Preview("e\u0301",1)=="e\u0301","history preserves surrogate pairs and accents");
     var held=new Dictionary<int,uint>();
     var keys=new CopyKeys((id,key)=>{if(held.ContainsKey(id))return false;held.Add(id,key);return true;},id=>held.Remove(id));
     Check(!keys.Listen()&&held.Count==0,"unarmed mode leaves copy and paste untouched");
@@ -40,6 +41,14 @@ static class CopyKeysChecks {
     Check(conflict.Arm()&&!conflict.Listen()&&!conflict.Waiting,"busy paste key fails safely");
     conflict.Dispose();
     var first=new PasteTarget{Window=(IntPtr)1,Focus=(IntPtr)2,ThreadId=3};
+    int focusReads=0;
+    var source=new CopyKeys((id,key)=>true,id=>{},()=>{focusReads++;return first;});
+    var job=new Delivery{Clipboard=75};
+    Check(!job.Withdraw()&&job.Request(source)&&job.Target.Same(first),"request captures the original input");
+    Check(!job.Request(source)&&focusReads==1,"extra V does not change the target");
+    Check(job.Withdraw()&&!job.Requested&&!job.Target.Same(first)&&job.Clipboard==75,"withdraw clears target, keeps copy guard");
+    Check(!job.Request(source)&&!job.Withdraw()&&focusReads==1,"withdrawal lasts until this delivery ends");
+    Check(new Delivery().Request(source)&&focusReads==2,"next question accepts a new paste");
     var other=first;other.Focus=(IntPtr)5;
     Check(Paste.CanSend(first,first,77,77,false),"same target and same clipboard");
     Check(!Paste.CanSend(first,other,77,77,false),"different input");

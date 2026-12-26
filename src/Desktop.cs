@@ -22,6 +22,13 @@ namespace Ting {
         return v;
      }}catch{return new Options();}
    }
+   // Limit the visible prefix without splitting surrogate pairs or combining marks.
+   internal static string Preview(string text,int limit){
+     if(text.Length<=limit)return text;
+     var parts=System.Globalization.StringInfo.GetTextElementEnumerator(text);
+     while(parts.MoveNext())if(limit--==0)return text.Substring(0,parts.ElementIndex)+"…";
+     return text;
+   }
    public static bool Allowed(int n){return Pair(n)||n>=112&&n<=122||n==19||n==145;}
    public static string Name(int n){return Pair(n)?"Ctrl+C":n==19?"Pause":n==145?"ScrLk":"F"+(n-111);}
    public bool Save(){

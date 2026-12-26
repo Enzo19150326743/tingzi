@@ -48,8 +48,8 @@ final class Delivery {
     let session: Session
     let stopped: Double
     var before: Int
-    var requested = false
-    var target: Focus?
+    private(set) var paste = PastePlan.none
+    private(set) var target: Focus?
     init(_ id: Int, _ session: Session, _ before: Int, _ time: Double) {
         self.id = id
         self.session = session
@@ -57,9 +57,14 @@ final class Delivery {
         stopped = time
     }
     func request(_ current: () -> Focus?) {
-        guard !requested else { return }
-        requested = true
+        guard paste == .none else { return }
+        paste = .requested
         target = current()
+    }
+    func copyOnly() {
+        guard paste == .requested else { return }
+        target = nil
+        paste = .copyOnly
     }
 }
 struct Recent {

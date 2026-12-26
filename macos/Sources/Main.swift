@@ -56,7 +56,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         get { card.model }
         set { card.model = newValue }
     }
-    var busy: Bool { session != nil || !pending.isEmpty }
+    // Superseded jobs may still be filling history, but cannot own the card.
+    var busy: Bool { session != nil || pending[number] != nil }
     var now: Double { ProcessInfo.processInfo.systemUptime }
     #if TESTING
         var injectedStart: ((Session) -> Void)?
@@ -81,7 +82,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         bar.menu = menu
-        card.onRead = { [weak self] in self?.showLast() }
+        card.onRead = { [weak self] in
+            guard let self else { return }
+            self.read(self.model.transcript)
+        }
         reader.onCopy = { [weak self] in
             guard let self else { return }
             self.reader.reset()
@@ -128,7 +132,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             mode.paired ? mode.chord + (stage == .live || stage == .starting ? "V" : "C") : shortcut.title
         model = Display(
             stage: stage, transcript: text, shortcut: key, isCheck: testing, mode: mode, paused: paused,
-            source: source.label)
+            source: source.label, pauseKey: shortcut.bound(.pause), cancelKey: shortcut.bound(.cancel))
         let icon =
             stage == .live
             ? "stop.circle.fill"
@@ -235,7 +239,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         ready = true
-        if session == nil && pending.isEmpty { idle(notice) }
+        if !busy { idle(notice) }
         if CommandLine.arguments.contains("--status") || CommandLine.arguments.contains("--audio-check") {
             print("Ready mode=\(mode.rawValue) hotkey=\(model.shortcut)")
             fflush(stdout)
@@ -311,9 +315,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard mode.paired && !paused && !testing else { return }
             if session != nil {
                 stop(paste: !mode.rewind)
-            } else if let job = pending[number], mode.rewind, !job.requested {
+            } else if let job = pending[number], mode.rewind, job.paste == .none {
                 job.request(focus)
-                model.transcript = "已记住粘贴请求，请保持输入框焦点。"
+                model.paste = job.paste
             }
         }
     }
@@ -331,7 +335,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         default: begin()
         }
     }
-    @objc func button() { if model.canRead { repeatCopy() } else { toggle() } }
+    @objc func button() {
+        if model.stage == .ending {
+            guard model.canWithdraw, let job = pending[number] else { return }
+            job.copyOnly()
+            model.paste = job.paste
+        } else if model.canRead {
+            copyManual(model.transcript)
+        } else {
+            toggle()
+        }
+    }
     func closeCard() {
         if busy {
             dismiss()
@@ -345,12 +359,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func dismiss() {
         dismissWork?.cancel()
         let test = testing
+        // An earlier result may still arrive after cancelling a follow-up.
+        // Keep it in history, never in a clipboard the user now owns again.
+        lastStop = 0
         if let s = session {
             session = nil
             router.end(s, cancel: true)
         } else if let job = pending.removeValue(forKey: number) {
             job.session.cancel()
-            lastStop = 0
         }
         number += 1
         resetCurrent()
@@ -359,7 +375,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if test { configure() } else { idle(hide: !mode.paired) }
     }
     func begin(test: Bool = false) {
-        guard let recognizer, session == nil, !paused, !testing, pending.isEmpty || (mode.rewind && !test)
+        guard let recognizer, session == nil, !paused, !testing, pending[number] == nil || (mode.rewind && !test)
         else { return }
         if test {
             guard let url = Bundle.main.url(forResource: "sample", withExtension: "wav"),
@@ -487,6 +503,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         router.end(s)
         resetCurrent()
         if paste { job.request(focus) }
-        present(.ending, paste ? "转写完成后将尝试粘贴到当前输入框。" : "")
+        present(.ending)
+        model.paste = job.paste
     }
 }

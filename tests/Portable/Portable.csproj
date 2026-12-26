@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);TEST;PORTABLE</DefineConstants>
+    <LangVersion>5</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Checks.cs;../CopyKeysChecks.cs" />
+    <Compile Include="../../src/Abi.cs;../../src/Recognition.cs;../../src/Utterance.cs" />
+    <Compile Include="../../src/Desktop.cs;../../src/CopyKeys.cs;../../src/Replay.cs" />
+  </ItemGroup>
+</Project>

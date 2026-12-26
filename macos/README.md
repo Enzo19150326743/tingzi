@@ -49,7 +49,7 @@
 
 ## 构建与测试
 
-从仓库根目录运行。构建需要 Apple 芯片的 Mac、较新的 Xcode Command Line Tools 和网络。首次请登录对本仓库有读取权限的 GitHub CLI，或预先将 Windows 发行包中的 model 放到仓库根目录的 app/model。脚本只读其中的权重，不执行 Windows 工具。模型、动态库、缓存及应用均留在被忽略的 .build 目录。
+从仓库根目录运行。构建需要 Apple 芯片的 Mac、较新的 Xcode Command Line Tools 和网络。首次会自动下载并校验公开依赖，无需 GitHub CLI。也可预先将 Windows 发行包中的 model 放到仓库根目录的 app/model。脚本只读其中的权重，不执行 Windows 工具。模型、动态库、缓存及应用均留在被忽略的 .build 目录。
 
 ```bash
 bash macos/build.sh
@@ -61,7 +61,7 @@ bash macos/test.sh bench
 ```
 
 - quick 在独立进程中验证快捷键事件、按钮、静音、停顿恢复、重复语句与三种采样率。
-- dual 检查回溯边界、重复按键、提前粘贴、连续追问、焦点变化、最近三条、暂停与取消。使用隔离剪贴板和模拟目标，不向其他应用发送按键。
+- dual 检查回溯边界、重复按键、提前粘贴与撤回、连续追问、取消后的迟到结果、焦点变化、最近三条、暂停与取消。使用隔离剪贴板和模拟目标，不向其他应用发送按键。
 - flow 按原速注入合成语音，用独立剪贴板检验手动停止、完整复制、取消和中途复制保护。
 - bench 用原仓库样本和新合成题跑分段对照。flow 与 bench 需 Python 3、系统语音 Tingting 和 Samantha，不需要第三方 Python 依赖。测试不会开启系统录音。应用菜单内的自检则实际播放并采集系统声音。
 - 不传参数默认运行 quick。all 依次运行四组。基准文件位于 .build/macos，运行测试只重新生成测试文件，不改 Windows 目录。

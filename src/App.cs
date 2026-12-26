@@ -42,15 +42,6 @@ namespace Ting {
    CopyKeys copyKeys;
    bool paused;
    bool TwoStep {get{return pref.Key==Options.TwoStep;}}
-   sealed class Delivery {
-     public uint Clipboard;
-     public bool Requested;
-     public PasteTarget Target;
-     public void Request(CopyKeys keys){
-       if(Requested)return;
-       Target=keys.Focus();Requested=true;
-     }
-   }
    readonly Dictionary<int,Delivery> pending=new Dictionary<int,Delivery>();
    readonly SortedList<int,string> recent=new SortedList<int,string>();
    int lastStop;
@@ -139,7 +130,7 @@ namespace Ting {
        history.Enabled=!Busy&&recent.Count>0;
        for(int i=recent.Count-1;i>=0;i--){
          string line=recent.Values[i];
-         string preview=line.Length>26?line.Substring(0,26)+"…":line;
+         string preview=Options.Preview(line,26);
          history.DropDownItems.Add(preview.Replace("&","&&"),null,delegate{OnUi(()=>ReadText(line));});
        }
        start.Text=paused?"恢复听字    F8":(Busy?(ui.testing?"结束自检":"停止并复制"):"开始收听")+(ui.bound?"    "+Shortcut:"");
@@ -191,8 +182,8 @@ namespace Ting {
          if(ui.stage==Stage.Listening||ui.stage==Stage.Starting)Stop(!TwoStep);
          else if(TwoStep&&ui.stage==Stage.Thinking){
            Delivery job;
-           if(pending.TryGetValue(ticket,out job)&&!job.Requested){
-             job.Request(copyKeys);ui.queued=true;Draw();
+           if(pending.TryGetValue(ticket,out job)&&job.Request(copyKeys)){
+             ui.queued=true;Draw();
            }
          }else if(!ResumeGuard)ReleasePaste();
        }else if(code==hotId&&hotId!=0){handled=true;Toggle();}
@@ -273,6 +264,13 @@ namespace Ting {
        if(Busy)Cancel();else if(UsingCopyKeys||TwoStep)Close();else {fold.Stop();Hide();if(available){ui.stage=Stage.Idle;ui.hint="";}}
        return;
      }
+     if(cmd=="copyOnly"){
+       Delivery job;
+       if(ui.stage==Stage.Thinking&&pending.TryGetValue(ticket,out job)&&job.Withdraw()){
+         ui.queued=false;ui.copyOnly=true;Draw();
+       }
+       return;
+     }
      if(cmd=="toggle"){Toggle();return;}
      if(cmd=="retry"&&!Busy){Retry();return;}
      if(Busy)return;
@@ -281,6 +279,9 @@ namespace Ting {
    }
    void Cancel(){
      if(!Busy)return;
+     // Late results are still available in history, but must not write or
+     // attempt a paste once a follow-up has been cancelled.
+     lastStop=0;
      int id=ticket++;pending.Remove(id);engine.Cancel(id);tick.Stop();StopSound();ui.testing=false;
      ReleasePaste();Idle();if(!UsingCopyKeys&&!TwoStep)Hide();
    }
@@ -289,7 +290,7 @@ namespace Ting {
      copyKeys.UnbindCancel();
      var job=new Delivery{Clipboard=clipboard};
      if(paste)job.Request(copyKeys);
-     lastStop=ticket;pending[ticket]=job;ui.queued=paste;
+     lastStop=ticket;pending[ticket]=job;ui.queued=paste;ui.copyOnly=false;
      engine.End(ticket,t);tick.Stop();StopSound();ui.stage=Stage.Thinking;Draw();
    }
    void Toggle(){
@@ -405,7 +406,8 @@ namespace Ting {
      bool requested=job.Requested&&state==Commit.Copied;
      bool sent=false;
      if(requested){
-       sent=await Paste.Once(copyKeys,job.Target,written,valid);
+       sent=await Paste.Once(copyKeys,job.Target,written,()=>valid()&&job.Requested);
+       requested=job.Requested;
        if(!valid())return;
        if(id!=ticket&&Busy&&!copyKeys.Listen()){
          Cancel();Info("Ctrl+V 已被占用，已停止本题。");return;

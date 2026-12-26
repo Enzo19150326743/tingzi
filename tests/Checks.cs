@@ -45,6 +45,9 @@ class Checks {
      var noMatch=new Transcript();
      var r=new Phrase("");r.Words.Add(new Word("错",8.2));r.Words.Add(new Word("字",9.5));
      noMatch.Append(p,8.8);noMatch.Append(r,null);Require(noMatch.Text()=="再字","midpoint seam");
+#if PORTABLE
+     Console.WriteLine("Portable checks complete. Native Windows runtime and ASR tests skipped.");
+#else
      Require(SetDllDirectory(Path.Combine(a[0],"app")),"runtime");
      using(var model=new Model(Path.Combine(a[0],"app"),2)){
        Test(a[0],model,"q0","请你做一个简单的自我介绍");
@@ -67,6 +70,7 @@ class Checks {
        string all=Text(rapid);Console.WriteLine(all);
        Require(rapid.Runs>=5&&Regex.Matches(all,"数据库").Count==1&&all.Contains("推迟发布")&&all.EndsWith("自己的判断"),"continuous speech >30s");
      }
+#endif
      return 0;
    }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
  }

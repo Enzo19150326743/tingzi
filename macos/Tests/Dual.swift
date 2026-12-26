@@ -133,6 +133,53 @@ import ApplicationServices
         release(app.number)
         precondition(sent == 2)
         print("PASS single paste, button copies only")
+        app.mode = .doubleV
+        let oldCancelled = start(a)
+        app.handle(.paste)
+        app.handle(.begin)
+        app.handle(.cancel)
+        let afterCancel = board.changeCount
+        release(oldCancelled)
+        precondition(board.changeCount == afterCancel, "A late result rewrote the clipboard after cancellation")
+        precondition(app.recent.records.first?.id == oldCancelled && sent == 2)
+        print("PASS cancellation protects against outstanding writes, keeps history")
+
+        let draining = start(a)
+        let visible = start(b)
+        release(visible)
+        precondition(!app.busy, "Background delivery should not block the visible result")
+        app.button()
+        precondition(board.string(forType: .string) == app.last)
+        app.clearLast()
+        let afterClear = board.changeCount
+        release(draining)
+        precondition(app.recent.records.isEmpty && board.changeCount == afterClear)
+        print("PASS usable current result and durable clear while an older job drains")
+        for mode: Mode in [.doubleV, .oneV] {
+            app.mode = mode
+            let copyOnly = start(a)
+            if mode == .doubleV { app.handle(.paste) }
+            precondition(app.model.canWithdraw && app.card.actionButton.isEnabled)
+            app.button()
+            app.handle(.paste)
+            precondition(app.pending[copyOnly]?.paste == .copyOnly && app.pending[copyOnly]?.target == nil)
+            precondition(!app.model.canWithdraw && !app.card.actionButton.isEnabled)
+            release(copyOnly)
+            precondition(sent == 2 && app.model.stage == .copied && board.string(forType: .string) == app.last)
+        }
+        print("PASS withdraw paste, repeated V cannot re-arm, both modes still copy")
+        app.mode = .doubleV
+        app.protect = true
+        let protected = start(a)
+        app.handle(.paste)
+        app.button()
+        _ = Clipboard.copy("other work", to: board)
+        release(protected)
+        precondition(sent == 2 && app.model.stage == .manual && board.string(forType: .string) == "other work")
+        app.button()
+        precondition(app.last == board.string(forType: .string))
+        print("PASS withdrawal respects clipboard protection and explicit manual retry")
         board.releaseGlobally()
+        print("Dual PASS")
     }
 }

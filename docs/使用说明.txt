@@ -38,7 +38,7 @@ Windows 1.2 便携包预设此模式，默认以转写结果覆盖剪贴板。�
 程序目录中的 preferences.json 只保存小窗位置、启停键和两个开关。旧版时长设置不再生效。
 
 程序和来源
-听字使用 .NET Framework 4.8、WPF 和 Windows 进程回环接口。项目源码和编译脚本在私有仓库的 src 目录，回归测试在 tests 目录。
+听字使用 .NET Framework 4.8、WPF 和 Windows 进程回环接口。项目源码和编译脚本在公开仓库 https://github.com/Enzo19150326743/tingzi 的 src 目录，回归测试在 tests 目录。
 X-ASR-zh-en 整句标点版 · CPU INT8 · sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03
 https://github.com/Gilgamesh-J/X-ASR
 https://k2-fsa.github.io/sherpa/onnx/x-asr/index.html

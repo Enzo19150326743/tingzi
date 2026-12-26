@@ -30,10 +30,7 @@ if [[ ! -f "$MODEL/tokens.txt" ]]; then
     cp app/model/{*.onnx,tokens.txt} "$MODEL/"
   else
     zip="$DEPS/tingzi-1.0.0-win-x64.zip"
-    if [[ ! -f "$zip" ]]; then
-      gh release download v1.0.0 --repo Enzo19150326743/tingzi --pattern "$(basename "$zip")" --dir "$DEPS"
-    fi
-    check 99a5ac6c2e9d93f4c6b0a58a147dafa3eb0bf767bf49378bcf5511cc0cfda0e4 "$zip"
+    fetch "https://github.com/Enzo19150326743/tingzi/releases/download/v1.0.0/$(basename "$zip")" "$zip" 99a5ac6c2e9d93f4c6b0a58a147dafa3eb0bf767bf49378bcf5511cc0cfda0e4
     unzip -joq "$zip" 'model/*.onnx' 'model/tokens.txt' -d "$MODEL"
   fi
 fi

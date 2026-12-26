@@ -135,6 +135,14 @@ namespace Ting {
     C();await Task.Delay(120);await Sample();V();V();C();V();V();
     await WaitFor(()=>!Busy&&pending.Count==0,"overlapping finishes");
     Assert(ui.stage==Stage.Silent&&Isolated.Text()==expected,"superseded job cannot paste into empty new question");
+    C();await Task.Delay(120);await Sample();V();V();Action("copyOnly");V();
+    Assert(!ui.queued&&ui.copyOnly,"withdrawal ignores an extra V");
+    await WaitFor(()=>!Busy,"copy without paste");
+    Assert(ui.stage==Stage.Copied&&Isolated.Text()==expected&&!copyKeys.Waiting,"withdrawal still copies");
+    seq=Desktop.GetClipboardSequenceNumber();
+    C();await Task.Delay(120);await Sample();V();V();C();Key(44);
+    await WaitFor(()=>pending.Count==0,"late result after cancelling follow-up");
+    Assert(Desktop.GetClipboardSequenceNumber()==seq&&Isolated.Text()==expected,"late result cannot write or paste after cancellation");
     for(int i=0;i<25;i++){C();V();V();}
     await WaitFor(()=>pending.Count==0&&!Busy,"25 immediate C/V/V cycles");
     Assert(Isolated.Text()==expected&&ui.stage==Stage.Silent,"rapid silence never pasted stale data");

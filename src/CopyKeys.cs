@@ -54,6 +54,23 @@ namespace Ting {
    }
  }
 
+ // Withdrawing an early paste must not cancel recognition. A further V
+ // during the same delivery is swallowed instead of re-arming the request.
+ internal sealed class Delivery {
+   internal uint Clipboard;
+   internal bool Requested {get;private set;}
+   internal PasteTarget Target {get;private set;}
+   bool copyOnly;
+   internal bool Request(CopyKeys keys){
+     if(Requested||copyOnly)return false;
+     Target=keys.Focus();Requested=true;return true;
+   }
+   internal bool Withdraw(){
+     if(!Requested)return false;
+     Target=new PasteTarget();Requested=false;copyOnly=true;return true;
+   }
+ }
+
  // Record window identifiers only. Do not inspect the user's text.
  internal struct PasteTarget {
    internal IntPtr Window,Focus;

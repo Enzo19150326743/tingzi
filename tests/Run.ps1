@@ -1,7 +1,7 @@
 ﻿$ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $src=Join-Path $root 'src'
-if(!(Test-Path -LiteralPath "$root\app\model\tokens.txt")){throw '请先从私有 Releases 获取运行包，解压到 app 目录。'}
+if(!(Test-Path -LiteralPath "$root\app\model\tokens.txt")){throw '请先从听字的 GitHub Releases 下载 Windows 便携版，解压到 app 目录。'}
 $build=Join-Path $root '.build'
 [IO.Directory]::CreateDirectory($build) | Out-Null
 $exe=Join-Path $build 'TingChecks.exe'

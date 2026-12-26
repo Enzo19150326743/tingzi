@@ -8,6 +8,7 @@ extension NSColor {
     }
 }
 enum Stage { case loading, ready, starting, live, ending, copied, manual, empty, error }
+enum PastePlan { case none, requested, copyOnly }
 struct Display {
     var stage: Stage = .ready
     var transcript = ""
@@ -22,16 +23,19 @@ struct Display {
     var paused = false
     var source = "电脑声音"
     var feedback = ""
+    var paste = PastePlan.none
+    var pauseKey = true, cancelKey = true
+    var canWithdraw: Bool { stage == .ending && paste == .requested && !isCheck }
     var status: String {
         if paused && stage == .ready { return "听字已暂停" }
         if !feedback.isEmpty { return feedback }
         if isCheck && stage == .live { return "系统声音自检" }
         switch stage {
-        case .loading: return "加载模型"
+        case .loading: return transcript.isEmpty ? "加载模型" : "正在连接"
         case .starting: return "正在连接"
         case .ready: return mode.rewind ? "听字 · 回溯 5 秒" : "听字"
         case .live: return quiet ? "等待声音" : "收听中"
-        case .ending: return "正在整理"
+        case .ending: return canWithdraw ? "等待粘贴" : "正在转写"
         case .copied: return "已复制 · ⌘V 粘贴"
         case .manual: return "未覆盖剪贴板"
         case .empty: return "未识别到语音"
@@ -43,7 +47,9 @@ struct Display {
         switch stage {
         case .loading: return "正在准备本地语音模型…"
         case .ready:
-            if paused { return "已停止采音，恢复普通复制粘贴。\n按 F8 或点下方按钮重新启用。" }
+            if paused {
+                return "已停止采音，恢复普通复制粘贴。\n" + (pauseKey ? "按 F8 或点下方按钮重新启用。" : "点下方按钮重新启用。")
+            }
             let name = String(source.prefix(15))
             if mode.paired {
                 return name + " · " + mode.chord + "C 开始收听\n" + mode.chord + "V"
@@ -52,8 +58,16 @@ struct Display {
             return "收听" + name + "，不使用麦克风。\n再按一次快捷键，停止并复制。"
         case .starting: return "首次使用请允许录制系统音频。"
         case .live: return "等待系统播放人声…"
-        case .ending: return "正在处理最后几个字…"
+        case .ending:
+            switch paste {
+            case .requested: return "请保持输入框焦点。\n不想自动粘贴，可改为只复制。"
+            case .copyOnly: return "已取消自动粘贴。\n转写完成后可手动粘贴。"
+            case .none:
+                return mode.rewind && !isCheck
+                    ? "可提前按 ⌘V，转写完成后粘贴。\n按 ⌘C 可接着录下一题。" : "正在处理最后几个字…"
+            }
         case .empty: return "剪贴板未更改。请确认有播放声音，\n或点「…」检查录音权限。"
+        case .error: return "请检查播放来源和系统音频权限，再点重试。"
         default: return ""
         }
     }
@@ -65,6 +79,7 @@ struct Display {
         case .manual: return "复制转写"
         case .empty, .error: return "重试"
         case .starting: return isCheck ? "结束自检" : "停止并复制"
+        case .ending: return canWithdraw ? "改为只复制" : "请稍候"
         default: return "请稍候"
         }
     }
@@ -84,6 +99,8 @@ final class Card: NSView {
             if oldValue.stage != model.stage || oldValue.quiet != model.quiet
                 || oldValue.transcript != model.transcript || oldValue.mode != model.mode
                 || oldValue.paused != model.paused || oldValue.feedback != model.feedback
+                || oldValue.paste != model.paste || oldValue.pauseKey != model.pauseKey
+                || oldValue.cancelKey != model.cancelKey || oldValue.isCheck != model.isCheck
             {
                 updateButtons()
             }
@@ -128,14 +145,15 @@ final class Card: NSView {
     private func updateButtons() {
         setAccessibilityLabel(model.status + "。" + model.body)
         let active = model.stage == .live || model.stage == .starting
-        closeButton.toolTip = active ? "取消，不复制" : "关闭"
+        closeButton.toolTip = active || model.stage == .ending ? "取消本次转写" : "隐藏小窗"
         closeButton.setAccessibilityLabel(closeButton.toolTip)
         actionButton.toolTip = model.action
         actionButton.setAccessibilityLabel(model.action)
-        actionButton.isEnabled = model.stage != .ending && model.stage != .loading
+        actionButton.isEnabled = model.canWithdraw || (model.stage != .ending && model.stage != .loading)
         pauseButton.isHidden = !model.mode.paired || model.isCheck
         pauseButton.frame = NSRect(x: 235, y: 5, width: 26, height: 30)
         pauseButton.toolTip = model.paused ? "恢复听字" : "暂停并释放快捷键"
+        pauseButton.setAccessibilityLabel(pauseButton.toolTip)
         if model.mode.paired && !active && model.stage != .ending {
             closeButton.toolTip = "退出听字"
             closeButton.setAccessibilityLabel("退出听字")
@@ -288,11 +306,15 @@ final class Card: NSView {
             if m.canRead { label("›", 294, 43, 21, accent) }
         }
         if m.paused {
-            label("F8  恢复", 16, 96, 12.5, dim)
+            if m.pauseKey { label("F8  恢复", 16, 96, 12.5, dim) }
         } else if m.isCheck {
             label("自检中", 16, 96, 12.5, dim)
         } else if m.stage == .live && m.mode.paired && !m.isCheck {
-            label(m.shortcut + (m.mode.rewind ? " 停止   Esc 取消" : " 粘贴   Esc 取消"), 16, 96, 12.5, dim)
+            label(m.shortcut + (m.mode.rewind ? " 停止" : " 粘贴") + (m.cancelKey ? "   Esc 取消" : ""), 16, 96, 12.5, dim)
+        } else if m.stage == .ending {
+            if m.canWithdraw { label("×  取消本次转写", 16, 96, 12.5, dim) }
+        } else if m.stage == .error {
+            label("点「…」检查设置", 16, 96, 12, dim)
         } else if m.stage == .manual {
             label("点正文查看全文", 16, 96, 12, dim)
         } else if !m.shortcut.isEmpty && m.stage != .loading && m.stage != .ending {
@@ -300,6 +322,8 @@ final class Card: NSView {
             let hint = live ? "停止" : (copied ? "再录一题" : (m.stage == .starting ? "连接中" : "开始"))
             label(hint, m.shortcut.count > 4 ? 92 : 72, 96, 12.5, dim)
         }
-        actionLabel(actionButton.isEnabled ? accent : NSColor(0x66617C), NSColor(0x2B203F))
+        actionLabel(
+            actionButton.isEnabled ? accent : NSColor(0x413D53),
+            actionButton.isEnabled ? NSColor(0x2B203F) : NSColor(0xD5D1E5))
     }
 }
