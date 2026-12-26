@@ -39,4 +39,6 @@ jobs:
           path: .build/release/tingzi-*-${{ matrix.platform }}.zip
           if-no-files-found: error
           compression-level: 0
+          include-hidden-files: true
+          overwrite: true
           retention-days: 7

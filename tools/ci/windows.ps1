@@ -54,9 +54,11 @@ function Read-Package([string]$zip, [string]$directory, [string]$expectedVersion
 Push-Location -LiteralPath $stage
 try {
     $smoke = Join-Path $stage 'WindowsSmoke.exe'
+    # Framework csc treats a forward slash as the start of an option.
+    $smokeSource = (Get-Item -LiteralPath (Join-Path $stage 'tests\WindowsSmoke.cs')).FullName
     & $csc /nologo /optimize+ /platform:x64 /codepage:65001 "/out:$smoke" /r:System.Xaml.dll `
         "/r:$framework\WPF\PresentationFramework.dll" "/r:$framework\WPF\PresentationCore.dll" `
-        "/r:$framework\WPF\WindowsBase.dll" 'tests/WindowsSmoke.cs'
+        "/r:$framework\WPF\WindowsBase.dll" $smokeSource
     Assert-Exit 'Compile package checks'
 
     $oldZip = Join-Path $stage 'published.zip'
