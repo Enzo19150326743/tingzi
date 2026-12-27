@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 import zlib
 
+from dependencies import DLLS
 from version import numbers
 
 
@@ -80,6 +81,18 @@ def verify_versions(win, mac, version):
                 "Mac 主程序缺少执行权限或不是 arm64")
 
 
+def verify_runtimes(win, mac, windows_hashes):
+    for stem, (expected, sha) in DLLS.items():
+        name = stem + ".dll"
+        require(windows_hashes[name] == sha, f"Windows 运行库摘要不符：{name}")
+        # The Mac build re-signs each dylib, so its archive digest can vary.
+        # Cross-check the versions covered by OSV against both packaged binaries.
+        marker = b"\0" + expected.encode("ascii") + b"\0"
+        for package, path in [(win, name), (mac, APP + "Frameworks/lib" + stem + ".dylib")]:
+            require(package.getinfo(path).file_size < 64 * 1024**2 and marker in package.read(path),
+                    f"运行库版本与审计清单不符：{path} (期望 {expected})")
+
+
 def notes(version, names, sums):
     repo, sha = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"]
     require(re.fullmatch(r"[\w.-]+/[\w.-]+", repo) and re.fullmatch(r"[0-9a-f]{40}", sha),
@@ -131,6 +144,7 @@ def main(version):
             w = verify(win, WINDOWS, version)
             m = verify(mac, MAC, version)
             verify_versions(win, mac, version)
+            verify_runtimes(win, mac, w)
             for name in MODELS:
                 require(w["model/" + name] == m[RES + "Model/" + name], f"两端模型不一致：{name}")
             for name in LICENSES:

@@ -1,6 +1,8 @@
 name: 听字 · 双端测试与发布
 
 on:
+  schedule:
+    - cron: '23 3 * * 1'
   pull_request:
   push:
     branches: [main, 'ci/**']
@@ -23,7 +25,7 @@ permissions:
 
 jobs:
   plan:
-    name: 版本与发布条件
+    name: 依赖审计与发布条件
     if: github.event_name != 'push' || !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -36,6 +38,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: python3 -m unittest discover -s tools/ci -p 'test_*.py' -v
+      - name: 查询原生运行库、评测依赖与 Actions 的 OSV 公告
+        run: python3 -B tools/ci/dependencies.py
       - name: 统一双端版本
         id: plan
         env:
@@ -45,6 +49,7 @@ jobs:
 
   native:
     needs: plan
+    if: github.event_name != 'schedule'
     name: ${{ matrix.platform }} · 测试与打包
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
